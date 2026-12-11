@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
+import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
+import { useThumbnails, PageSelector } from '../components/PageSelector'
+import { runPdfTask } from '../lib/workerClient'
+import { readBytes } from '../lib/pdf'
+
+export default function ExtractPagesTool() {
+  const [file, setFile] = useState<File | null>(null)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const { thumbs, error: thumbError } = useThumbnails(file)
+  const { running, error, result, run, reset } = useToolRun()
+
+  const toggle = (p: number) =>
+    setSelected((s) => {
+      const n = new Set(s)
+      n.has(p) ? n.delete(p) : n.add(p)
+      return n
+    })
+
+  const doRun = () =>
+    run(async () => {
+      if (!file) throw new Error('Choose a PDF first.')
+      if (!selected.size) throw new Error('Select at least one page to keep.')
+      const keep = [...selected].sort((a, b) => a - b)
+      const bytes = await readBytes(file)
+      const out = await runPdfTask({ type: 'extractPages', file: bytes, keep })
+      return { filename: 'extracted.pdf', bytes: out, note: `${keep.length} pages kept.` }
+    })
+
+  return (
+    <ToolLayout title="Extract Pages" description="Keep only the pages you select, in the original order.">
+      {result ? (
+        <ResultCard result={result} onReset={reset} />
+      ) : (
+        <div className="space-y-5">
+          {!file ? (
+            <Dropzone accept="application/pdf" multiple={false} onFiles={(f) => setFile(f[0])} />
+          ) : (
+            <>
+              <FileChips files={[file]} onClear={() => setFile(null)} />
+              {thumbError && <ErrorNote message={thumbError} />}
+              <PageSelector
+                thumbs={thumbs}
+                selected={selected}
+                onToggle={toggle}
+                onToggleAll={(on) => setSelected(on ? new Set(thumbs.map((t) => t.page)) : new Set())}
+                label="Pages to keep"
+              />
+              {error && <ErrorNote message={error} />}
+              <Button onClick={doRun} loading={running} disabled={!selected.size}>
+                Extract {selected.size} page{selected.size === 1 ? '' : 's'}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </ToolLayout>
+  )
+}
