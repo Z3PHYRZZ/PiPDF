@@ -5,18 +5,27 @@ Client-side PDF tool web app (mypdf.my equivalent), deployable to any free stati
 
 ## Key paths
 - Project: `D:\GitHub\PiPDF`
+- Repo: https://github.com/Z3PHYRZZ/PiPDF
 - Design doc: `docs/specs/2026-12-09-pipdf-design.md`
 - Plan: `PLAN.md`
 
+## Stack
+Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip. No backend.
+
 ## Status
-- [x] Folder created
-- [x] Research mypdf.my (62 tools, all client-side)
-- [x] Design doc written, awaiting approval
-- [x] Plan written
-- [ ] Phase 0: scaffold
-- [ ] Phase 1: 17 core tools
-- [ ] Phase 2: forms/annotate/sign/etc
-- [ ] Phase 3: AI + office conversion
+- [x] Phase 0: scaffold, manifest, ToolShell, home, worker infra
+- [x] Phase 1: 20 tools built and building clean
+- [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
+- [ ] Phase 2: forms, annotate, sign, booklet, poster, bates, compare, redact, sanitize, repair, scan, OCR
+- [ ] Phase 3: office conversion, AI
+
+## Verified commands
+- `npm run build` → clean, dist produced
+- `npm run dev` → local dev
+
+## Notes
+- Main chunk 1.76 MB (482 KB gz) because pdf-lib + pdf.js are eager. Split later via manualChunks if needed.
+- `vercel.json` sets COOP/COEP for WASM.
 
 ## Next
-Approve design doc, then execute PLAN.md Phase 0.
+Deploy to Vercel, run real-file smoke test in browser, then Phase 2.
