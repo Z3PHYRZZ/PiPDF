@@ -84,17 +84,6 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest
 ```
 
-## Deployment
-
-Any static host works because there is no server. Vercel is the reference target:
-
-```bash
-npx vercel deploy --prod
-```
-
-`vercel.json` sets `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` so WASM threads stay available. Framework preset: Vite. Build command: `npm run build`. Output directory: `dist`.
-
-For GitHub Pages, Netlify or Cloudflare Pages, the same `dist/` folder works. Serve `index.html` for unknown routes if the host supports SPA rewrites.
 
 ## Project layout
 
