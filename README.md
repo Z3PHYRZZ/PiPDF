@@ -110,6 +110,8 @@ These are honest capability limits, not missing polish:
 - **Office conversion** (Word, Excel, PowerPoint to PDF) needs a real layout engine. It is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
 
+I'll try to fix this limitations as far as I can 😃
+
 ## Status
 
 - Phase 0: scaffold, manifest, worker infrastructure
