@@ -1,0 +1,135 @@
+# PiPDF
+
+Every PDF tool you need, in one place. Everything runs in your browser: files are read into the tab, processed locally, and downloaded from memory. Nothing is uploaded to a server, and there is no account, watermark or paywall.
+
+Live: deployable as static files to any host. No backend, no database, no API keys.
+
+## Tools
+
+33 tools across five categories.
+
+**Organize**
+- Merge PDF: combine files in your order
+- Split PDF: ranges, every N pages, or single pages (ZIP output)
+- Remove Pages: pick pages to delete
+- Extract Pages: keep only the selected pages
+- Reorder Pages: move thumbnails left or right
+- Rotate PDF: 90, 180 or 270 degrees, all or selected pages
+- Crop PDF: drag a box on the first page, apply to any selection
+- N-Up Pages: 2, 4, 6 or 9 pages per sheet
+- Booklet Creator: saddle-stitch imposition, 2-up and 4-up
+- Poster PDF: tile pages across sheets with glue overlap
+
+**Optimize**
+- Compress PDF: quality presets or a target file size (binary search)
+- Flatten PDF: bake form fields into the page
+- Grayscale PDF: render each page to black and white
+
+**Convert**
+- Images to PDF: JPG, PNG or WebP to PDF pages
+- PDF to Images: render pages as JPG, PNG or WebP at a chosen DPI
+- Extract Images: pull embedded raster images at native size
+- PDF to Text: extract the text layer to a `.txt` file
+- Scan to PDF: camera capture with contrast stretch, grey or black/white
+- OCR PDF: add a searchable invisible text layer, or export plain text
+
+**Edit**
+- Fill PDF Form: fill existing fields, optional flatten
+- Create PDF Form: add text fields, checkboxes, radios and dropdowns
+- Annotate PDF: highlight, underline, freehand ink and text notes
+- Sign PDF: draw with a pointer or type a name, then place it
+- Add Watermark: text or image, nine positions, odd/even/all pages
+- Page Numbers: position, format, start number, margin
+- Bates Numbering: prefix, zero-padded counter, six positions
+- Add Table of Contents: insert a contents page listing chapters
+- Edit Metadata: title, author, subject, keywords, creator, producer
+- Compare PDFs: text-level diff with changes-only view and diff download
+- Repair PDF: rewrite a damaged file to rebuild its cross-reference table
+
+**Security**
+- Protect PDF: AES-256 password encryption
+- Unlock PDF: remove a password you already know
+- Sanitize PDF: strip metadata, annotations, JavaScript, attachments and thumbnails
+
+## Privacy
+
+There is no server component. The app is a static bundle; every operation uses browser APIs:
+
+- `pdf-lib` reads and rewrites the PDF object graph
+- `pdf.js` renders pages and extracts text
+- `qpdf-wasm` encrypts, decrypts and repairs
+- `tesseract.js` runs OCR in a Web Worker
+
+To check for yourself: open DevTools, go to the Network tab, then run any tool. The file never appears in a request.
+
+## Stack
+
+- Vite 6, React 18, TypeScript, Tailwind CSS v4
+- `pdf-lib` for structural edits, forms and drawing
+- `pdfjs-dist` for rendering, thumbnails and text extraction
+- `@jspawn/qpdf-wasm` for encryption, decryption and structural repair
+- `tesseract.js` for OCR (lazy-loaded)
+- `jszip` for multi-file outputs
+
+All PDF mutation runs in a Web Worker (`src/workers/pdfWorker.ts`) so the UI stays responsive during large merges.
+
+## Development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static bundle in dist/
+npm run preview    # serve the production build
+npm run typecheck  # tsc --noEmit
+npm test           # vitest
+```
+
+## Deployment
+
+Any static host works because there is no server. Vercel is the reference target:
+
+```bash
+npx vercel deploy --prod
+```
+
+`vercel.json` sets `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` so WASM threads stay available. Framework preset: Vite. Build command: `npm run build`. Output directory: `dist`.
+
+For GitHub Pages, Netlify or Cloudflare Pages, the same `dist/` folder works. Serve `index.html` for unknown routes if the host supports SPA rewrites.
+
+## Project layout
+
+```
+src/
+  pages/         Home, ToolPage, Shell (header/footer), 404
+  tools/         one component per tool + registry.ts manifest
+  components/    Dropzone, ToolShell, PageSelector, UI primitives
+  lib/           pdf helpers, worker client, qpdf wrapper, zip, tests
+  workers/       pdfWorker.ts: pdf-lib task router
+docs/specs/      design document
+PLAN.md          phased implementation plan
+SUMMARY.md       current state and next steps
+```
+
+Adding a tool means one component in `src/tools/` plus one entry in `src/tools/registry.ts`. The home grid, category tabs, search and footer directory all read from that manifest.
+
+## Limits
+
+These are honest capability limits, not missing polish:
+
+- **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
+- **Redaction** is not offered. `pdf-lib` cannot delete text from the content stream, and a black box over live text is a false promise. Real redaction needs `mupdf-wasm`.
+- **Office conversion** (Word, Excel, PowerPoint to PDF) needs a real layout engine. It is not in the app rather than shipped broken.
+- **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
+
+## Status
+
+- Phase 0: scaffold, manifest, worker infrastructure
+- Phase 1: 20 core tools, verified
+- Phase 2: 13 more tools, verified by 8 unit tests covering imposition, forms, sanitize and numbering
+- Phase 3: office conversion and AI features, deferred
+
+See `PLAN.md` for the full breakdown and `SUMMARY.md` for the current state.
+
+## License
+
+Personal project, no license file yet. Ask before redistributing.
