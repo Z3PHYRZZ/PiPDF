@@ -81,3 +81,13 @@ export async function decryptPdf(input: Uint8Array, password: string): Promise<U
   const outPath = tmpPath('pdf')
   return runQpdf(['--decrypt', `--password=${password}`, '--', '%IN%', outPath], input, outPath)
 }
+
+/**
+ * Rewrite a PDF through qpdf. qpdf parses the object graph and writes a fresh
+ * file, which repairs a broken cross-reference table and drops unreachable
+ * objects. No passwords are involved: this only works on unencrypted input.
+ */
+export async function repairPdfWithQpdf(input: Uint8Array): Promise<Uint8Array> {
+  const outPath = tmpPath('pdf')
+  return runQpdf(['--', '%IN%', outPath], input, outPath)
+}

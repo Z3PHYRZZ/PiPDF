@@ -16,8 +16,14 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Phase 0: scaffold, manifest, ToolShell, home, worker infra
 - [x] Phase 1: 20 tools built and building clean
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
-- [ ] Phase 2: forms, annotate, sign, booklet, poster, bates, compare, redact, sanitize, repair, scan, OCR
+- [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
+- [ ] Redact deferred: pdf-lib cannot remove text from the content stream; needs mupdf-wasm
 - [ ] Phase 3: office conversion, AI
+
+## Phase 2 verified
+- `src/lib/imposition.test.ts`: 8/8 vitest (booklet order uniqueness/coverage, booklet geometry, poster crop, form create+fill+flatten, sanitize metadata, bates count)
+- tsc clean, vite build clean, dev server serves new tools
+- OCR via tesseract.js 7 (lazy-loaded, CDN language data, cached)
 
 ## Verified commands
 - `npm run build` → clean, dist produced

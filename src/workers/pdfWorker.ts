@@ -17,6 +17,9 @@ export type WorkerTask =
   | { type: 'metadata'; file: ArrayBuffer; meta: Record<string, string> }
   | { type: 'flatten'; file: ArrayBuffer }
   | { type: 'toc'; file: ArrayBuffer; entries: { title: string; page: number }[] }
+  | { type: 'booklet'; file: ArrayBuffer; perSheet: 2 | 4 }
+  | { type: 'poster'; file: ArrayBuffer; pages: number[]; tilesX: number; tilesY: number; overlap: number }
+  | { type: 'bates'; file: ArrayBuffer; prefix: string; start: number; digits: number; position: string; fontSize: number; margin: number }
 
 export type WorkerResponse =
   | { ok: true; result: Uint8Array | Record<string, string> }
@@ -194,6 +197,95 @@ async function addToc(doc: PDFDocument, entries: { title: string; page: number }
   return doc
 }
 
+/** Saddle-stitch booklet imposition: page order for folding. */
+async function booklet(file: ArrayBuffer, perSheet: 2 | 4): Promise<PDFDocument> {
+  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+  const out = await PDFDocument.create()
+  const total = src.getPageCount()
+  // 2-up needs a multiple of 4 slots; 4-up needs a multiple of 8.
+  const slots = perSheet === 2 ? 4 : 8
+  const padded = total + ((slots - (total % slots)) % slots)
+  // 2-up sides: sheet i front is [last-2i, first+2i], back is the mirror pair.
+  const sides: number[][] = []
+  for (let i = 0; i < padded / 4; i++) {
+    sides.push([padded - 2 * i, 1 + 2 * i], [2 + 2 * i, padded - 1 - 2 * i])
+  }
+  // 4-up prints two consecutive 2-up sides on one sheet, cut in half after
+  // printing.
+  const order: number[][] = []
+  if (perSheet === 2) {
+    order.push(...sides)
+  } else {
+    for (let i = 0; i < sides.length; i += 2) {
+      order.push([...sides[i], ...(sides[i + 1] ?? [])])
+    }
+  }
+  const sheetW = 842
+  const sheetH = 595
+  const cols = perSheet === 2 ? 2 : 4
+  const rows = perSheet === 2 ? 1 : 2
+  for (const group of order) {
+    const page = out.addPage([sheetW, sheetH])
+    const cellW = sheetW / cols
+    const cellH = sheetH / rows
+    for (let i = 0; i < group.length; i++) {
+      const pageNum = group[i]
+      if (pageNum < 1 || pageNum > total) continue
+      const embedded = await out.embedPage(src.getPage(pageNum - 1))
+      const scale = Math.min(cellW / embedded.width, cellH / embedded.height)
+      const w = embedded.width * scale
+      const h = embedded.height * scale
+      const col = i % cols
+      const row = Math.floor(i / cols)
+      page.drawPage(embedded, {
+        x: col * cellW + (cellW - w) / 2,
+        y: sheetH - (row + 1) * cellH + (cellH - h) / 2,
+        width: w,
+        height: h,
+      })
+    }
+  }
+  return out
+}
+
+/** Tile selected pages into a grid of sheets, with overlap for gluing. */
+async function poster(
+  file: ArrayBuffer,
+  pages: number[],
+  tilesX: number,
+  tilesY: number,
+  overlap: number,
+): Promise<PDFDocument> {
+  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+  const out = await PDFDocument.create()
+  for (const pageNum of pages) {
+    const sourcePage = src.getPage(pageNum - 1)
+    if (!sourcePage) continue
+    const source = await out.embedPage(sourcePage)
+    const { width, height } = source
+    const tileW = width / tilesX
+    const tileH = height / tilesY
+    for (let ty = 0; ty < tilesY; ty++) {
+      for (let tx = 0; tx < tilesX; tx++) {
+        const page = out.addPage([tileW + overlap * 2, tileH + overlap * 2])
+        const sx = tx * tileW - overlap
+        const sy = ty * tileH - overlap
+        page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: page.getHeight(), color: rgb(1, 1, 1) })
+        // Draw the whole page shifted so this tile's corner lands at the crop origin,
+        // then crop to the tile (plus overlap on each side for gluing).
+        await page.drawPage(source, {
+          x: overlap - sx,
+          y: overlap - sy,
+          width,
+          height,
+        })
+        page.setCropBox(overlap, overlap, tileW, tileH)
+      }
+    }
+  }
+  return out
+}
+
 async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string>> {
   switch (task.type) {
     case 'merge': {
@@ -301,6 +393,27 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
       const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
       const out = await addToc(doc, task.entries)
       return await out.save()
+    }
+    case 'booklet': {
+      const doc = await booklet(task.file, task.perSheet)
+      return await doc.save()
+    }
+    case 'poster': {
+      const doc = await poster(task.file, task.pages, task.tilesX, task.tilesY, task.overlap)
+      return await doc.save()
+    }
+    case 'bates': {
+      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const font = await doc.embedFont(StandardFonts.Helvetica)
+      const pages = doc.getPages()
+      pages.forEach((page, i) => {
+        const label = task.prefix + String(task.start + i).padStart(task.digits, '0')
+        const { width, height } = page.getSize()
+        const tw = font.widthOfTextAtSize(label, task.fontSize)
+        const [x, y] = anchorPosition(task.position, width, height, tw, task.fontSize, task.margin)
+        page.drawText(label, { x, y, size: task.fontSize, font, color: rgb(0.15, 0.15, 0.15) })
+      })
+      return await doc.save()
     }
     default:
       throw new Error('unknown task')
