@@ -87,7 +87,6 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest
 ```
 
-
 ## Project layout
 
 ```
@@ -111,10 +110,8 @@ These are honest capability limits, not missing polish:
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
 - **Redaction** is not offered. `pdf-lib` cannot delete text from the content stream, and a black box over live text is a false promise. Real redaction needs `mupdf-wasm`.
 - **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
-- **Office to PDF** (Word, Excel, PowerPoint to PDF) needs a real layout engine. It is not in the app rather than shipped broken.
+- **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
-
-I'll try to fix this limitations as far as I can 😃
 
 ## Status
 
