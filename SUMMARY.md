@@ -17,6 +17,7 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Phase 1: 20 tools built and building clean
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
 - [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
+- [x] Phase 3: PDF to Word (docx) and PDF to PowerPoint (pptx), 35 tools total
 - [ ] Redact deferred: pdf-lib cannot remove text from the content stream; needs mupdf-wasm
 - [ ] Phase 3: office conversion, AI
 
@@ -24,6 +25,13 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - `src/lib/imposition.test.ts`: 8/8 vitest (booklet order uniqueness/coverage, booklet geometry, poster crop, form create+fill+flatten, sanitize metadata, bates count)
 - tsc clean, vite build clean, dev server serves new tools
 - OCR via tesseract.js 7 (lazy-loaded, CDN language data, cached)
+
+## Phase 3 notes
+- `src/lib/textExtract.ts`: groups pdf.js text runs into visual lines by baseline, derives body font size from the character-weighted mode, rebuilds paragraphs on vertical gaps and indent changes, promotes big/short lines to headings.
+- PDF to Word: Auto (text when a text layer exists, else page images), Text, or Page images.
+- PDF to PowerPoint: page images (1/2/4 per slide), image + text, or editable text slides.
+- docx (195 KB) and pptxgenjs (275 KB) are dynamically imported, so the home page payload is unchanged.
+- Verified: generated .docx and .pptx are valid OOXML zips with expected content; 8 new unit tests for heading/paragraph heuristics, 16 tests total.
 
 ## Verified commands
 - `npm run build` → clean, dist produced
