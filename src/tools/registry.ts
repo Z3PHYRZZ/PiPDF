@@ -254,6 +254,14 @@ export const tools: ToolMeta[] = [
     component: () => import('./CompareTool'),
   },
   {
+    id: 'redact',
+    name: 'Redact PDF',
+    description: 'Permanently delete text, with a verification pass.',
+    category: 'Security',
+    icon: 'shield-alert',
+    component: () => import('./RedactTool'),
+  },
+  {
     id: 'sanitize',
     name: 'Sanitize PDF',
     description: 'Strip metadata, annotations, scripts and attachments.',

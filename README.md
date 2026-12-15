@@ -6,7 +6,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 
 ## Tools
 
-35 tools across five categories.
+36 tools across five categories.
 
 **Organize**
 - Merge PDF: combine files in your order
@@ -51,6 +51,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 **Security**
 - Protect PDF: AES-256 password encryption
 - Unlock PDF: remove a password you already know
+- Redact PDF: permanently delete text from the content stream, with a verification pass that re-extracts the output and refuses to hand back a file where a term survived
 - Sanitize PDF: strip metadata, annotations, JavaScript, attachments and thumbnails
 
 ## Privacy
@@ -64,12 +65,52 @@ There is no server component. The app is a static bundle; every operation uses b
 
 To check for yourself: open DevTools, go to the Network tab, then run any tool. The file never appears in a request.
 
+## Stack
+
+- Vite 6, React 18, TypeScript, Tailwind CSS v4
+- `pdf-lib` for structural edits, forms and drawing
+- `pdfjs-dist` for rendering, thumbnails and text extraction
+- `@jspawn/qpdf-wasm` for encryption, decryption and structural repair
+- `tesseract.js` for OCR (lazy-loaded)
+- `docx` and `pptxgenjs` for Word and PowerPoint output (lazy-loaded)
+- `mupdf` (WASM) for true redaction (lazy-loaded, ~10 MB)
+- `jszip` for multi-file outputs
+
+All PDF mutation runs in a Web Worker (`src/workers/pdfWorker.ts`) so the UI stays responsive during large merges.
+
+## Development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static bundle in dist/
+npm run preview    # serve the production build
+npm run typecheck  # tsc --noEmit
+npm test           # vitest
+```
+
+## Project layout
+
+```
+src/
+  pages/         Home, ToolPage, Shell (header/footer), 404
+  tools/         one component per tool + registry.ts manifest
+  components/    Dropzone, ToolShell, PageSelector, UI primitives
+  lib/           pdf helpers, worker client, qpdf wrapper, zip, tests
+  workers/       pdfWorker.ts: pdf-lib task router
+docs/specs/      design document
+PLAN.md          phased implementation plan
+SUMMARY.md       current state and next steps
+```
+
+Adding a tool means one component in `src/tools/` plus one entry in `src/tools/registry.ts`. The home grid, category tabs, search and footer directory all read from that manifest.
+
 ## Limits
 
 These are honest capability limits, not missing polish:
 
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
-- **Redaction** is not offered. `pdf-lib` cannot delete text from the content stream, and a black box over live text is a false promise. Real redaction needs `mupdf-wasm`.
+- **Redaction** removes glyphs from the content stream via mupdf, then re-extracts all text from the result and refuses to deliver the file if any target term survived. It cannot match text inside scanned images (run OCR first) or text drawn as vector outlines. Keep your original until you have opened the output once.
 - **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
 - **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
@@ -78,8 +119,9 @@ These are honest capability limits, not missing polish:
 
 - Phase 0: scaffold, manifest, worker infrastructure
 - Phase 1: 20 core tools, verified
-- Phase 2: 13 more tools, verified by 8 unit tests covering imposition, forms, sanitize and numbering
-- Phase 3: PDF to Word and PDF to PowerPoint, with a text-extraction and paragraph-reconstruction layer
+- Phase 2: 13 more tools, verified by unit tests covering imposition, forms, sanitize and numbering
+- Phase 3: PDF to Word, PDF to PowerPoint, and verified redaction
+- Deferred: Office to PDF (needs a layout engine)
 
 See `PLAN.md` for the full breakdown and `SUMMARY.md` for the current state.
 

@@ -17,7 +17,7 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Phase 1: 20 tools built and building clean
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
 - [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
-- [x] Phase 3: PDF to Word (docx) and PDF to PowerPoint (pptx), 35 tools total
+- [x] Phase 3: PDF to Word (docx), PDF to PowerPoint (pptx), verified redaction. 36 tools total
 - [ ] Redact deferred: pdf-lib cannot remove text from the content stream; needs mupdf-wasm
 - [ ] Phase 3: office conversion, AI
 
@@ -32,6 +32,13 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - PDF to PowerPoint: page images (1/2/4 per slide), image + text, or editable text slides.
 - docx (195 KB) and pptxgenjs (275 KB) are dynamically imported, so the home page payload is unchanged.
 - Verified: generated .docx and .pptx are valid OOXML zips with expected content; 8 new unit tests for heading/paragraph heuristics, 16 tests total.
+
+## Redaction notes
+- `src/lib/redact.ts` uses mupdf-wasm: JS regex over page text -> literal `page.search()` per match -> Redact annotations -> `applyRedactions`.
+- The verification pass re-extracts text from the saved bytes and throws if any pattern survives, so a partial redaction never reaches the user.
+- `page.search()` returns Quad[][]; treating a match as a flat quad array produced `null` rects and made `applyRedactions` wipe the whole page (found and fixed).
+- `mupdf` is excluded from Vite dep pre-bundling (its bundle has a top-level `await import("node:fs")`), build target raised to es2022.
+- Verified against pdftotext (Independent engine): redacted value gone, untouched content intact.
 
 ## Verified commands
 - `npm run build` → clean, dist produced
