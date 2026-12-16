@@ -174,14 +174,6 @@ export const tools: ToolMeta[] = [
     component: () => import('./MarkdownToPdfTool'),
   },
   {
-    id: 'ai-summary',
-    name: 'AI Summarize PDF',
-    description: 'Summarize, extract key points or make notes with your own key.',
-    category: 'Edit',
-    icon: 'sparkles',
-    component: () => import('./AiSummaryTool'),
-  },
-  {
     id: 'pdf-to-text',
     name: 'PDF to Text',
     description: 'Extract all text from a PDF to a .txt file.',

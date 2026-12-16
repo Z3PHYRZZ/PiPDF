@@ -17,7 +17,7 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Phase 1: 20 tools built and building clean
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
 - [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
-- [x] Phase 3: PDF to Word, PDF to PowerPoint, verified redaction, PDF to Markdown, Markdown to PDF, AI Summarize. 39 tools total
+- [x] Phase 3: PDF to Word, PDF to PowerPoint, verified redaction, PDF to Markdown, Markdown to PDF. 38 tools total (AI Summarize removed on request)
 - [ ] Redact deferred: pdf-lib cannot remove text from the content stream; needs mupdf-wasm
 - [ ] Phase 3: office conversion, AI
 
@@ -43,7 +43,6 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 ## Phase 3 remainder
 - `src/lib/pdfToMarkdown.ts` + PDF to Markdown tool: headings from size ratio, pages separated by rules.
 - `src/lib/markdownToPdf.ts` + Markdown to PDF tool: own block parser and word-wrap over pdf-lib (no extra dependency).
-- `src/lib/ai.ts` + AI Summarize tool: OpenAI-compatible chat-completions via fetch, provider presets (OpenAI, OpenRouter, Groq, custom), key in localStorage only, 5 task modes, truncation at 60k chars.
 - Tests: 25 total (5 new for Markdown parsing/conversion). Verified mock-endpoint request shape and 401 error surfacing.
 - Still omitted by design: Office to PDF (needs a layout engine), PDF to DWG.
 
