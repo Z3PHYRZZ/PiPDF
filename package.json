@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@jspawn/qpdf-wasm": "^0.0.2",
+    "@vercel/analytics": "^2.0.1",
     "docx": "^9.17.0",
     "lucide-react": "^0.468.0",
     "mupdf": "^1.28.6",

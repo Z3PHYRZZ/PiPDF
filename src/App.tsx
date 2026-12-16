@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Link, useParams, useNavigate } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { Home } from './pages/Home'
 import { Shell } from './pages/Shell'
 import { ToolPage } from './pages/ToolPage'
@@ -17,6 +18,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </Shell>
+      <Analytics />
     </BrowserRouter>
   )
 }
