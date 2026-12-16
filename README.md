@@ -6,7 +6,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 
 ## Tools
 
-33 tools across five categories.
+35 tools across five categories.
 
 **Organize**
 - Merge PDF: combine files in your order
@@ -29,6 +29,8 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 - Images to PDF: JPG, PNG or WebP to PDF pages
 - PDF to Images: render pages as JPG, PNG or WebP at a chosen DPI
 - Extract Images: pull embedded raster images at native size
+- PDF to Word: convert to an editable `.docx`, with headings detected from font size
+- PDF to PowerPoint: build `.pptx` slides from page images, image plus text, or editable text
 - PDF to Text: extract the text layer to a `.txt` file
 - Scan to PDF: camera capture with contrast stretch, grey or black/white
 - OCR PDF: add a searchable invisible text layer, or export plain text
@@ -69,6 +71,7 @@ To check for yourself: open DevTools, go to the Network tab, then run any tool. 
 - `pdfjs-dist` for rendering, thumbnails and text extraction
 - `@jspawn/qpdf-wasm` for encryption, decryption and structural repair
 - `tesseract.js` for OCR (lazy-loaded)
+- `docx` and `pptxgenjs` for Word and PowerPoint output (lazy-loaded)
 - `jszip` for multi-file outputs
 
 All PDF mutation runs in a Web Worker (`src/workers/pdfWorker.ts`) so the UI stays responsive during large merges.
@@ -83,7 +86,6 @@ npm run preview    # serve the production build
 npm run typecheck  # tsc --noEmit
 npm test           # vitest
 ```
-
 
 ## Project layout
 
@@ -107,17 +109,17 @@ These are honest capability limits, not missing polish:
 
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
 - **Redaction** is not offered. `pdf-lib` cannot delete text from the content stream, and a black box over live text is a false promise. Real redaction needs `mupdf-wasm`.
-- **Office conversion** (Word, Excel, PowerPoint to PDF) needs a real layout engine. It is not in the app rather than shipped broken.
+- **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
+- **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
-
-I'll try to fix this limitations as far as I can 😃
 
 ## Status
 
 - Phase 0: scaffold, manifest, worker infrastructure
 - Phase 1: 20 core tools, verified
 - Phase 2: 13 more tools, verified by 8 unit tests covering imposition, forms, sanitize and numbering
-- Phase 3: office conversion and AI features, deferred
+- Phase 3: PDF to Word and PDF to PowerPoint, with a text-extraction and paragraph-reconstruction layer
+- Deferred: Office to PDF (needs a layout engine), real redaction (needs mupdf-wasm)
 
 See `PLAN.md` for the full breakdown and `SUMMARY.md` for the current state.
 

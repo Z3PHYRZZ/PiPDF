@@ -142,6 +142,22 @@ export const tools: ToolMeta[] = [
     component: () => import('./ExtractImagesTool'),
   },
   {
+    id: 'pdf-to-docx',
+    name: 'PDF to Word',
+    description: 'Convert to an editable .docx with real paragraphs.',
+    category: 'Convert',
+    icon: 'file-type-2',
+    component: () => import('./PdfToDocxTool'),
+  },
+  {
+    id: 'pdf-to-pptx',
+    name: 'PDF to PowerPoint',
+    description: 'Turn PDF pages into .pptx slides.',
+    category: 'Convert',
+    icon: 'presentation',
+    component: () => import('./PdfToPptxTool'),
+  },
+  {
     id: 'pdf-to-text',
     name: 'PDF to Text',
     description: 'Extract all text from a PDF to a .txt file.',
