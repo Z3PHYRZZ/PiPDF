@@ -6,7 +6,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 
 ## Tools
 
-36 tools across five categories.
+39 tools across five categories.
 
 **Organize**
 - Merge PDF: combine files in your order
@@ -31,6 +31,8 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 - Extract Images: pull embedded raster images at native size
 - PDF to Word: convert to an editable `.docx`, with headings detected from font size
 - PDF to PowerPoint: build `.pptx` slides from page images, image plus text, or editable text
+- PDF to Markdown: convert to Markdown, with heading levels from font size
+- Markdown to PDF: render Markdown (headings, lists, code, quotes) to a clean PDF
 - PDF to Text: extract the text layer to a `.txt` file
 - Scan to PDF: camera capture with contrast stretch, grey or black/white
 - OCR PDF: add a searchable invisible text layer, or export plain text
@@ -52,6 +54,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 - Protect PDF: AES-256 password encryption
 - Unlock PDF: remove a password you already know
 - Redact PDF: permanently delete text from the content stream, with a verification pass that re-extracts the output and refuses to hand back a file where a term survived
+- AI Summarize PDF: summarize, extract key points, make study questions or Cornell notes using your own API key
 - Sanitize PDF: strip metadata, annotations, JavaScript, attachments and thumbnails
 
 ## Privacy
@@ -74,6 +77,7 @@ To check for yourself: open DevTools, go to the Network tab, then run any tool. 
 - `tesseract.js` for OCR (lazy-loaded)
 - `docx` and `pptxgenjs` for Word and PowerPoint output (lazy-loaded)
 - `mupdf` (WASM) for true redaction (lazy-loaded, ~10 MB)
+- No AI SDK: the summariser calls an OpenAI-compatible endpoint with `fetch` using a key you supply
 - `jszip` for multi-file outputs
 
 All PDF mutation runs in a Web Worker (`src/workers/pdfWorker.ts`) so the UI stays responsive during large merges.
@@ -113,6 +117,7 @@ These are honest capability limits, not missing polish:
 - **Redaction** removes glyphs from the content stream via mupdf, then re-extracts all text from the result and refuses to deliver the file if any target term survived. It cannot match text inside scanned images (run OCR first) or text drawn as vector outlines. Keep your original until you have opened the output once.
 - **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
 - **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
+- **AI features need your own API key.** PiPDF has no server and pays for no inference. The key is stored in your browser's localStorage and sent only to the provider you choose; use a key with a spending limit. Text longer than 60,000 characters is truncated for the model.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
 - **Theres probably broken somewhere or result is not statisfied ill try to fix if I have free time**
 
