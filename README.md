@@ -114,6 +114,7 @@ These are honest capability limits, not missing polish:
 - **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
 - **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
+- **Theres probably broken somewhere or result is not statisfied ill try to fix if I have free time**
 
 ## Status
 
