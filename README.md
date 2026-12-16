@@ -64,45 +64,6 @@ There is no server component. The app is a static bundle; every operation uses b
 
 To check for yourself: open DevTools, go to the Network tab, then run any tool. The file never appears in a request.
 
-## Stack
-
-- Vite 6, React 18, TypeScript, Tailwind CSS v4
-- `pdf-lib` for structural edits, forms and drawing
-- `pdfjs-dist` for rendering, thumbnails and text extraction
-- `@jspawn/qpdf-wasm` for encryption, decryption and structural repair
-- `tesseract.js` for OCR (lazy-loaded)
-- `docx` and `pptxgenjs` for Word and PowerPoint output (lazy-loaded)
-- `jszip` for multi-file outputs
-
-All PDF mutation runs in a Web Worker (`src/workers/pdfWorker.ts`) so the UI stays responsive during large merges.
-
-## Development
-
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # static bundle in dist/
-npm run preview    # serve the production build
-npm run typecheck  # tsc --noEmit
-npm test           # vitest
-```
-
-## Project layout
-
-```
-src/
-  pages/         Home, ToolPage, Shell (header/footer), 404
-  tools/         one component per tool + registry.ts manifest
-  components/    Dropzone, ToolShell, PageSelector, UI primitives
-  lib/           pdf helpers, worker client, qpdf wrapper, zip, tests
-  workers/       pdfWorker.ts: pdf-lib task router
-docs/specs/      design document
-PLAN.md          phased implementation plan
-SUMMARY.md       current state and next steps
-```
-
-Adding a tool means one component in `src/tools/` plus one entry in `src/tools/registry.ts`. The home grid, category tabs, search and footer directory all read from that manifest.
-
 ## Limits
 
 These are honest capability limits, not missing polish:
@@ -119,7 +80,6 @@ These are honest capability limits, not missing polish:
 - Phase 1: 20 core tools, verified
 - Phase 2: 13 more tools, verified by 8 unit tests covering imposition, forms, sanitize and numbering
 - Phase 3: PDF to Word and PDF to PowerPoint, with a text-extraction and paragraph-reconstruction layer
-- Deferred: Office to PDF (needs a layout engine), real redaction (needs mupdf-wasm)
 
 See `PLAN.md` for the full breakdown and `SUMMARY.md` for the current state.
 
