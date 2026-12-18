@@ -31,7 +31,12 @@ export default function PdfToDocxTool() {
   const [showOriginal, setShowOriginal] = useState(false)
   const [overrides, setOverrides] = useState<Record<number, PageStrategy>>({})
 
+  const revokeOriginals = (urls: string[]) => {
+    for (const url of urls) URL.revokeObjectURL(url)
+  }
+
   const reset = () => {
+    revokeOriginals(originalPages)
     setResult(null)
     setError('')
     setProgress('')
@@ -46,6 +51,8 @@ export default function PdfToDocxTool() {
     setRunning(true)
     setError('')
     setResult(null)
+    revokeOriginals(originalPages)
+    setOriginalPages([])
     setProgress('Reading PDF...')
     try {
       const bytes = await readBytes(file)

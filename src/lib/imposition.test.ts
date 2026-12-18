@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib'
+import { sanitizePdf } from './sanitize'
+import { nup, poster } from '../workers/pdfWorker'
 
 export function bookletOrder(total: number, perSheet: 2 | 4): number[][] {
   // 2-up needs a multiple of 4 pages; 4-up prints two 2-up sides per sheet, so
@@ -90,28 +92,31 @@ describe('pdf-lib round trips', () => {
     expect(back.getPage(0).getHeight()).toBe(595)
   })
 
-  it('poster crop box equals tile size', async () => {
-    const src = await PDFDocument.load(await makePdf(1))
-    const source = src.getPage(0)
-    const out = await PDFDocument.create()
-    const tilesX = 2
-    const tilesY = 2
-    const overlap = 18
-    const { width, height } = source.getSize()
-    const tileW = width / tilesX
-    const tileH = height / tilesY
-    for (let ty = 0; ty < tilesY; ty++) {
-      for (let tx = 0; tx < tilesX; tx++) {
-        const page = out.addPage([tileW + overlap * 2, tileH + overlap * 2])
-        const emb = await out.embedPage(source)
-        page.drawPage(emb, { x: overlap - tx * tileW, y: overlap - ty * tileH, width, height })
-        page.setCropBox(overlap, overlap, tileW, tileH)
-      }
-    }
+  it('poster keeps overlap in the printable page and media box', async () => {
+    const src = await makePdf(1)
+    const out = await poster(src.slice().buffer,  [1], 2, 2, 18)
     const back = await PDFDocument.load(await out.save())
     expect(back.getPageCount()).toBe(4)
-    expect(back.getPage(0).getCropBox().width).toBeCloseTo(tileW, 1)
-    expect(back.getPage(0).getCropBox().height).toBeCloseTo(tileH, 1)
+    const tileW = 595 / 2
+    const tileH = 842 / 2
+    expect(back.getPage(0).getWidth()).toBeCloseTo(tileW + 36, 1)
+    expect(back.getPage(0).getHeight()).toBeCloseTo(tileH + 36, 1)
+    expect(back.getPage(0).getCropBox().width).toBeCloseTo(tileW + 36, 1)
+    expect(back.getPage(0).getCropBox().height).toBeCloseTo(tileH + 36, 1)
+  })
+  it('nup scales rotated pages to fit their cell', async () => {
+    // Landscape source on a portrait sheet (2-up => 1 col, 2 rows).
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    for (let i = 0; i < 2; i++) {
+      const page = doc.addPage([842, 595])
+      page.drawText('Landscape', { x: 40, y: 40, size: 12, font })
+    }
+    const src = await doc.save()
+    const out = await nup(src.slice().buffer, 2, false, 20)
+    const back = await PDFDocument.load(await out.save())
+    expect(back.getPage(0).getWidth()).toBe(595)
+    expect(back.getPage(0).getHeight()).toBe(842)
   })
 
   it('form create + fill + flatten round trips', async () => {
@@ -133,19 +138,25 @@ describe('pdf-lib round trips', () => {
     expect(rf.getFields()).toHaveLength(0)
   })
 
-  it('sanitize blanks metadata', async () => {
+  it('sanitize clears info dict, dates and XMP metadata', async () => {
     const doc = await PDFDocument.load(await makePdf(2))
     doc.setTitle('Secret')
     doc.setAuthor('Me')
-    const clean = await PDFDocument.load(await doc.save())
-    clean.setTitle('')
-    clean.setAuthor('')
-    const bytes = await clean.save()
-    const back = await PDFDocument.load(bytes)
+    doc.setCreationDate(new Date('2020-01-01'))
+    doc.setModificationDate(new Date('2020-01-02'))
+    doc.catalog.set(PDFName.of('Metadata'), doc.context.register(doc.context.stream('<x:xmpmeta/>')))
+    const raw = await doc.save()
+    const { bytes } = await sanitizePdf(raw, new Set(['metadata']))
+    const back = await PDFDocument.load(bytes, { updateMetadata: false })
     expect(back.getTitle() ?? '').toBe('')
     expect(back.getAuthor() ?? '').toBe('')
+    expect(back.getCreationDate()).toBeUndefined()
+    expect(back.getModificationDate()).toBeUndefined()
+    expect(back.catalog.get(PDFName.of('Metadata'))).toBeUndefined()
+    const rawText = new TextDecoder().decode(bytes)
+    expect(rawText).not.toContain('xmpmeta')
+    expect(rawText).not.toContain('Secret')
   })
-
   it('bates numbering keeps page count', async () => {
     const doc = await PDFDocument.load(await makePdf(6))
     const font = await doc.embedFont(StandardFonts.Helvetica)

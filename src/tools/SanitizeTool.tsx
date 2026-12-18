@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { ShieldCheck, Download } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { readBytes, loadPdfLib } from '../lib/pdf'
-import { PDFName } from 'pdf-lib'
+import { readBytes } from '../lib/pdf'
+import { sanitizePdf } from '../lib/sanitize'
 
 /** What gets stripped and what pdf-lib actually supports. */
 type Option = {
@@ -37,57 +37,10 @@ export default function SanitizeTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
-      const doc = await loadPdfLib(await readBytes(file))
-      const removed: string[] = []
-
-      if (selected.has('metadata')) {
-        doc.setTitle('')
-        doc.setAuthor('')
-        doc.setSubject('')
-        doc.setKeywords([])
-        doc.setCreator('')
-        doc.setProducer('')
-        removed.push('metadata')
-      }
-      if (selected.has('annotations')) {
-        let count = 0
-        for (const page of doc.getPages()) {
-          if (page.node.Annots()) {
-            page.node.delete(PDFName.of('Annots'))
-            count++
-          }
-        }
-        removed.push(`annotations on ${count} pages`)
-      }
-      if (selected.has('javascript')) {
-        const catalog = doc.catalog
-        catalog.delete(PDFName.of('JavaScript'))
-        catalog.delete(PDFName.of('OpenAction'))
-        catalog.delete(PDFName.of('AA'))
-        removed.push('javascript + open actions')
-      }
-      if (selected.has('attachments')) {
-        catalogDelete(doc, 'EmbeddedFiles')
-        catalogDelete(doc, 'Collection')
-        removed.push('embedded files')
-      }
-      if (selected.has('thumbnails')) {
-        const pages = doc.getPages()
-        for (const page of pages) page.node.delete(PDFName.of('Thumb'))
-        removed.push('thumbnails')
-      }
-
-      const out = await doc.save({ useObjectStreams: true })
+      const { bytes: out, removed } = await sanitizePdf(await readBytes(file), selected)
       return { filename: 'sanitized.pdf', bytes: out, note: `Removed: ${removed.join(', ')}.` }
     })
 
-  const catalogDelete = (doc: Awaited<ReturnType<typeof loadPdfLib>>, key: string) => {
-    try {
-      doc.catalog.delete(PDFName.of(key))
-    } catch {
-      // key absent
-    }
-  }
 
   return (
     <ToolLayout

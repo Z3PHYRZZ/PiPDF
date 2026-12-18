@@ -79,7 +79,7 @@ async function reorder(file: ArrayBuffer, order: number[]): Promise<PDFDocument>
   return out
 }
 
-async function nup(file: ArrayBuffer, per: number, landscape: boolean, margin: number): Promise<PDFDocument> {
+export async function nup(file: ArrayBuffer, per: number, landscape: boolean, margin: number): Promise<PDFDocument> {
   const src = await PDFDocument.load(file, { ignoreEncryption: true })
   const out = await PDFDocument.create()
   const cols = per === 2 ? 1 : per === 4 ? 2 : per === 6 ? 2 : 3
@@ -98,7 +98,8 @@ async function nup(file: ArrayBuffer, per: number, landscape: boolean, margin: n
       const row = Math.floor(j / cols)
       const sw = embedded.width
       const sh = embedded.height
-      const scale = Math.min(w / sh, h / sh) // rotate 90 if portrait into landscape cell
+      // Drawn rotated 90 degrees: width comes from source height, height from source width.
+      const scale = Math.min(w / sh, h / sw)
       const pw = sh * scale
       const ph = sw * scale
       await page.drawPage(embedded, {
@@ -249,7 +250,7 @@ async function booklet(file: ArrayBuffer, perSheet: 2 | 4): Promise<PDFDocument>
 }
 
 /** Tile selected pages into a grid of sheets, with overlap for gluing. */
-async function poster(
+export async function poster(
   file: ArrayBuffer,
   pages: number[],
   tilesX: number,
@@ -271,15 +272,14 @@ async function poster(
         const sx = tx * tileW - overlap
         const sy = ty * tileH - overlap
         page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: page.getHeight(), color: rgb(1, 1, 1) })
-        // Draw the whole page shifted so this tile's corner lands at the crop origin,
-        // then crop to the tile (plus overlap on each side for gluing).
+        // Draw the whole page shifted so this tile's corner lands at the page
+        // origin. The page is tile + overlap on each side so the overlap prints.
         await page.drawPage(source, {
           x: overlap - sx,
           y: overlap - sy,
           width,
           height,
         })
-        page.setCropBox(overlap, overlap, tileW, tileH)
       }
     }
   }
@@ -420,15 +420,17 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
   }
 }
 
-self.onmessage = async (e: MessageEvent<{ id: number; task: WorkerTask }>) => {
-  const { id, task } = e.data
-  try {
-    const result = await run(task)
-    const resp: WorkerResponse = { ok: true, result }
-    self.postMessage({ id, ...resp })
-  } catch (err) {
-    const resp: WorkerResponse = { ok: false, error: err instanceof Error ? err.message : String(err) }
-    self.postMessage({ id, ...resp })
+if (typeof self !== 'undefined' && 'onmessage' in self) {
+  self.onmessage = async (e: MessageEvent<{ id: number; task: WorkerTask }>) => {
+    const { id, task } = e.data
+    try {
+      const result = await run(task)
+      const resp: WorkerResponse = { ok: true, result }
+      self.postMessage({ id, ...resp })
+    } catch (err) {
+      const resp: WorkerResponse = { ok: false, error: err instanceof Error ? err.message : String(err) }
+      self.postMessage({ id, ...resp })
+    }
   }
 }
 
