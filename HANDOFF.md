@@ -16,7 +16,7 @@ A clone-in-spirit of mypdf.my: 38 PDF tools that all run in the browser. Files a
 | Check | Command | Status |
 |---|---|---|
 | Types | `npx tsc --noEmit` | clean |
-| Tests | `npx vitest run` | 25 passing |
+| Tests | `npx vitest run` | 42 passing |
 | Build | `npm run build` | clean, ~5.5 MB `dist/` |
 
 ```bash
@@ -33,6 +33,7 @@ src/
   components/  ui.tsx (Dropzone/Button/Field/Segmented), ToolShell, PageSelector
   lib/         pdf.ts, workerClient.ts, qpdf.ts, redact.ts, textExtract.ts,
                pdfToMarkdown.ts, markdownToPdf.ts, zip.ts, *.test.ts
+  lib/docx/    extract.ts, layout.ts, tables.ts, analyze.ts, build.ts, preview.ts, convert.ts, types.ts
   workers/     pdfWorker.ts — pdf-lib task router
 ```
 
@@ -83,10 +84,19 @@ Security: redact, sanitize, protect, unlock
 
 **`page.search` rects aside, pdf-lib cannot remove text from the content stream.** That is why redaction uses mupdf. A black box over live text is a false promise — do not reimplement redaction with pdf-lib.
 
+## PDF-to-DOCX internals (do not regress)
+**Table detection** lives in `src/lib/docx/tables.ts`: `buildLatticeTable` handles explicit stroke grids (borders, cell merging via missing segments, shading from `FillRect`s); `buildStreamTable` handles borderless tables via non-flow rows (wide horizontal gaps) with repeating column starts and a sparse-cell guard (rejects 2-column prose). `applyStrokeBorders` snaps explicit horizontal/vertical rules onto stream tables (three-line tables). `layoutPage` tries lattice first, then stream on remaining lines.
+**Embedded fonts**: `extractEmbeddedFonts` reads page resources `Font` dicts -> `FontDescriptor` -> `FontFile2/3/1` stream bytes (handles Type0 `DescendantFonts`; skips CFF Type1C/CIDFontType0C since Word cannot embed them; TTF/OTF magic checked). Names normalized (subset prefix stripped, `PSMT`/`PS` suffix stripped, CamelCase split, common aliases like Helvetica->Arial). `buildDocx` groups faces by family and passes `fonts` to docx `Document` (docx obfuscates to `word/fonts/fontN.odttf` + `w:embedRegular/Bold/Italic`).
+**Vector paths**: extract via `page.run(new mupdf.Device({strokePath, fillPath, ...}), mupdf.Matrix.identity)`; callbacks receive PDF user space (bottom-left), same space as structured-text origins, so no Y flip. mupdf `Matrix` is a plain object (use `Matrix.identity` / `Matrix.translate`), not a constructor. `PDFObject.resolve()` throws if the document context was lost: access font streams while the `PDFDocument` is alive (extraction runs inside `extractPdf` / `extractEmbeddedFonts`, not on cached objects).
+**Outline text**: `PageModel.glyphPaths` counts filled paths with >=4 points; `analyzePage` flags `vectorText` when glyphPaths>=30 and charCount < glyphPaths*0.5 and charCount<120 -> OCR (if enabled) or visual, with review note. `convert.ts` treats OCR-recovered outline pages as editable when >=20 chars, else visual.
+**Paragraph layout**: `toParagraph` computes alignment from page-relative distances (margins) and line spread: justify when both sides reach margins, centre when centred and narrower than page, right when right-aligned, else left; indents: positive first-line delta -> `firstLine`, negative -> `hanging` (docx indent accepts hanging); line spacing uses exact line pitch (`LineRuleType.EXACT`, twips) from baseline deltas.
+**Vertical spacing**: `applyVerticalSpacing` gives text/image blocks `spaceBefore` = gap from previous bottom; table after text sets the previous paragraph`s `spaceAfter`; table after table sets `table.spaceBefore` which `build.ts` renders as a spacer paragraph (DOCX has no table spacing). `ParagraphBlock.spaceBefore/After` now override the default 0.6em.
+**mupdf structured text + page.run**: one `mupdf` module instance must be initialized before `extractStrokesAndFills` runs; it reads the module-level `mupdfModule` set by `extractPdf`/`extractEmbeddedFonts`.
+
 ## Known limits (documented in README)
 
 - Compress rasterises pages (text becomes an image).
-- PDF→Word/PPT is a best-effort reconstruction; a PDF has no paragraphs. Page-images mode preserves look but not editability.
+- PDF→Word/PPT is a best-effort reconstruction; a PDF has no paragraphs. Page-images mode preserves look but not editability. PDF→Word now rebuilds borderless stream tables, vector lattice tables (borders/shading/merges), embeds TrueType/OTF fonts, infers alignment/indents/spacing, and routes vector-outline text to OCR/visual; limits: CFF/Type1C fonts not embeddable, nested tables and header/footer repetition not reconstructed, paragraph flow still heuristic.
 - Office→PDF (Word/Excel/PPT to PDF) is deliberately absent: needs a real layout engine.
 - Redaction cannot match text inside scanned images (use OCR first) or text drawn as vector outlines.
 - **AI Summarize was built and then removed on request** — do not re-add without being asked.

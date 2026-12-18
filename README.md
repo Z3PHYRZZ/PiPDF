@@ -29,7 +29,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 - Images to PDF: JPG, PNG or WebP to PDF pages
 - PDF to Images: render pages as JPG, PNG or WebP at a chosen DPI
 - Extract Images: pull embedded raster images at native size
-- PDF to Word: convert to an editable `.docx`, with headings detected from font size
+- PDF to Word: convert to an editable `.docx` with formatting, tables, images, columns and a page-by-page preview
 - PDF to PowerPoint: build `.pptx` slides from page images, image plus text, or editable text
 - PDF to Markdown: convert to Markdown, with heading levels from font size
 - Markdown to PDF: render Markdown (headings, lists, code, quotes) to a clean PDF
@@ -113,7 +113,7 @@ These are honest capability limits, not missing polish:
 
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
 - **Redaction** removes glyphs from the content stream via mupdf, then re-extracts all text from the result and refuses to deliver the file if any target term survived. It cannot match text inside scanned images (run OCR first) or text drawn as vector outlines. Keep your original until you have opened the output once.
-- **PDF to Word/PowerPoint** rebuilds documents from the PDF's text layer and page images. A PDF has no paragraphs, so flowing text is a best-effort reconstruction guided by font size and vertical gaps; page images keep the exact look but the text is not editable. Neither path matches a true layout engine for complex multi-column designs.
+- **PDF to Word** rebuilds each page from the PDF's object model via mupdf: styled text spans (font, size, colour, bold, italic), editable tables (vector lattice grids with borders, shading and merged cells, plus borderless stream tables reconstructed from column alignment), embedded font programs (TrueType/OpenType embedded as `.odttf`), embedded images, Word-native columns, real page size/margins. Paragraphs infer alignment (left, centre, right, justify), indents (first-line and hanging), line spacing and vertical gaps. Pages whose text is drawn as vector outlines are detected and routed to OCR (or a page image) instead of being silently dropped. Scanned pages fall back to OCR or a page image, decided per page. **Preview** shows the reconstruction page by page before download. Limits: a PDF has no paragraphs, so flow is still heuristic; CFF/Type1C fonts cannot be embedded (Word only accepts TrueType/OpenType programs, so those fall back to font names); nested tables and repeated header/footer removal are not reconstructed. **PDF to PowerPoint** still uses the older page-image/text reconstruction and does not match a true layout engine for complex designs.
 - **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
 - **Theres probably broken somewhere or result is not statisfied ill try to fix if I have free time**

@@ -56,3 +56,14 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 
 ## Next
 Deploy to Vercel, run real-file smoke test in browser, then Phase 2.
+
+## 2026-12-18 — PDF-to-DOCX upgrade
+- New pipeline in `src/lib/docx/`: `extract.ts` (mupdf structured-text walk: styled spans, images, page geometry, vector strokes/fills, embedded font programs), `layout.ts` (headings, paragraphs with alignment/indent/line-spacing, tables, two-column detection, floats, margins), `tables.ts` (lattice tables from vector strokes: borders, shading, merged cells, row heights; stream tables from column alignment of non-flow rows), `analyze.ts` (per-page strategy: object/OCR/visual plus vector-outline-text detection), `build.ts` (docx sections, tables with borders/shading/merges/row heights, images, columns, font embedding), `preview.ts` (HTML reconstruction with model-driven borders/merges), `convert.ts` (orchestrator incl. OCR overlay, visual fallback, embedded-font extraction).
+- `PdfToDocxTool.tsx` rewritten: preview page by page with original/reconstruction toggle, per-page strategy badge and manual override, image/OCR count, notes.
+- Table reconstruction upgraded: explicit stroke lattices produce bordered tables with cell merging (gridSpan/rowSpan) and shading; borderless stream tables are detected from non-flow rows with aligned column starts; three-line tables get their rules applied from strokes.
+- Font embedding: PDF-embedded TrueType/OpenType programs are extracted per page (incl. Type0 descendant fonts), normalized to family names, and embedded in the docx (`word/fonts/*.odttf` + `word/fontTable.xml` with `w:embedRegular/Bold/Italic`). CFF/Type1C fonts fall back to name-only.
+- Paragraph flow upgraded per pdf2docx heuristics: alignment (left/centre/right/justify from page-relative and line-consistency geometry), first-line/hanging indents, exact line spacing from baseline deltas, vertical before/after spacing (incl. spacer paragraphs between adjacent tables).
+- Vector-outline text pages (many small filled paths, no text layer) are flagged and routed to OCR or page image with a review note.
+- Tests: 42 passing across 7 files (new: embedded font extraction, borderless 3-col stream table, lattice table with merged header, vector-outline strategy, docx font embedding, table borders/shading/merges, justify). `tsc` and `npm run build` clean.
+- Browser smoke: borderless table fixture, lattice fixture (text page) and a real 10-page student PDF (embedded Times New Roman/Open Sans fonts) all converted editable with correct preview; downloaded docx contains gridSpan, shading and embedded font files.
+- Plan/proposal: `docs/plans/2026-12-17-pdf-to-docx-upgrade.md`.
