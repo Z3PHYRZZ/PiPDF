@@ -100,9 +100,12 @@ src/
   components/    Dropzone, ToolShell, PageSelector, UI primitives
   lib/           pdf helpers, worker client, qpdf wrapper, zip, tests
   workers/       pdfWorker.ts: pdf-lib task router
-docs/specs/      design document
-PLAN.md          phased implementation plan
-SUMMARY.md       current state and next steps
+docs/specs/      design docs (what and why)
+docs/plans/      implementation plans per feature
+docs/journal.md  status log, newest entry last
+AGENTS.md        agent entry: routing by task
+CONTEXT.md       system map: objects, processes, effects
+_shared/         invariants that must not regress
 ```
 
 Adding a tool means one component in `src/tools/` plus one entry in `src/tools/registry.ts`. The home grid, category tabs, search and footer directory all read from that manifest.
@@ -126,7 +129,7 @@ These are honest capability limits, not missing polish:
 - Phase 3: PDF to Word, PDF to PowerPoint, and verified redaction
 - Deferred: Office to PDF (needs a layout engine)
 
-See `PLAN.md` for the full breakdown and `SUMMARY.md` for the current state.
+See [docs/journal.md](docs/journal.md) for the current state and [CONTEXT.md](CONTEXT.md) for the system map.
 
 ## License
 

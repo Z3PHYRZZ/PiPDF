@@ -1,4 +1,6 @@
-# PiPDF — Summary
+# PiPDF — Journal
+
+Status log, newest entry last. Structure and routing live in [../AGENTS.md](../AGENTS.md) and [../CONTEXT.md](../CONTEXT.md).
 
 ## Goal
 Client-side PDF tool web app (mypdf.my equivalent), deployable to any free static host, for personal + friends use.
@@ -7,7 +9,8 @@ Client-side PDF tool web app (mypdf.my equivalent), deployable to any free stati
 - Project: `D:\GitHub\PiPDF`
 - Repo: https://github.com/Z3PHYRZZ/PiPDF
 - Design doc: `docs/specs/2026-12-09-pipdf-design.md`
-- Plan: `PLAN.md`
+- Phased plan: `_archive/PLAN.md` (all phases shipped)
+- Invariants: `../_shared/invariants.md`
 
 ## Stack
 Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip. No backend.
@@ -17,9 +20,9 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Phase 1: 20 tools built and building clean
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
 - [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
-- [x] Phase 3: PDF to Word, PDF to PowerPoint, verified redaction, PDF to Markdown, Markdown to PDF. 38 tools total (AI Summarize removed on request)
-- [ ] Redact deferred: pdf-lib cannot remove text from the content stream; needs mupdf-wasm
-- [ ] Phase 3: office conversion, AI
+- [x] Phase 3: PDF to Word, PDF to PowerPoint, verified redaction (mupdf-wasm), PDF to Markdown, Markdown to PDF. 38 tools total (AI Summarize removed on request)
+- [x] PDF-to-DOCX upgrade: tables, font embedding, paragraph flow, preview (2026-12-18)
+- Deliberately absent: Office→PDF (needs a layout engine), AI Summarize (removed on request)
 
 ## Phase 2 verified
 - `src/lib/imposition.test.ts`: 8/8 vitest (booklet order uniqueness/coverage, booklet geometry, poster crop, form create+fill+flatten, sanitize metadata, bates count)
@@ -67,3 +70,16 @@ Deploy to Vercel, run real-file smoke test in browser, then Phase 2.
 - Tests: 42 passing across 7 files (new: embedded font extraction, borderless 3-col stream table, lattice table with merged header, vector-outline strategy, docx font embedding, table borders/shading/merges, justify). `tsc` and `npm run build` clean.
 - Browser smoke: borderless table fixture, lattice fixture (text page) and a real 10-page student PDF (embedded Times New Roman/Open Sans fonts) all converted editable with correct preview; downloaded docx contains gridSpan, shading and embedded font files.
 - Plan/proposal: `docs/plans/2026-12-17-pdf-to-docx-upgrade.md`.
+
+## 2026-12-21 — ICM restructure
+- Audited the repo as an ICM workspace (Interpretable Context Methodology). The app itself (src/) was already registry-driven and clean; the docs layer was not: no entry file, four overlapping root docs, a stale plan, and an untracked spec for already-shipped work.
+- Changes:
+  - `AGENTS.md` (root entry: routing by task) and `CONTEXT.md` (system map: objects, processes, effects index).
+  - `_shared/invariants.md`: the "do not regress" facts from HANDOFF (mupdf quirks, redaction verify, textExtract heuristics, docx internals, deliberate absences).
+  - `docs/journal.md` (was `SUMMARY.md`): status log, stale checkboxes corrected.
+  - `_archive/`: `PLAN.md` (all phases shipped) and `next.odt` (spec for the shipped DOCX upgrade).
+  - `HANDOFF.md` content split between `AGENTS.md` (routing/state), `_shared/invariants.md` (facts) and this journal (history); file removed.
+  - `_tools/links.py`: link/input checker for the markdown graph.
+  - `tsconfig.tsbuildinfo` untracked (already gitignored).
+- README links updated to the new paths.
+- Verified: `tsc --noEmit` clean, 43/43 vitest pass, `npm run build` clean, `python -I _tools/links.py .` 0 broken.
