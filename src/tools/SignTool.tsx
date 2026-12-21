@@ -158,7 +158,7 @@ export default function SignTool() {
                     ref={padRef}
                     width={600}
                     height={180}
-                    className="w-full max-w-lg touch-none rounded-xl border border-ink-600 bg-white"
+                    className="w-full max-w-lg touch-none rounded-xl border border-taupe bg-white"
                     onPointerDown={padStart}
                     onPointerMove={padMove}
                     onPointerUp={padEnd}
@@ -215,16 +215,16 @@ export default function SignTool() {
 
               {preview && (
                 <div>
-                  <p className="mb-2 text-xs text-ink-400">Click on the page where the signature should go.</p>
+                  <p className="mb-2 text-xs text-slate">Click on the page where the signature should go.</p>
                   <div
                     ref={wrapRef}
                     onClick={placeAt}
-                    className="relative mx-auto max-w-xl cursor-crosshair select-none overflow-hidden rounded-xl border border-ink-700"
+                    className="relative mx-auto max-w-xl cursor-crosshair select-none overflow-hidden rounded-xl border border-taupe"
                   >
                     <img src={preview} alt={`Page ${page}`} className="block w-full" draggable={false} />
                     {placement && placement.page === page && (
                       <div
-                        className="pointer-events-none absolute rounded border-2 border-dashed border-accent bg-accent/10"
+                        className="pointer-events-none absolute rounded border-2 border-dashed border-signal bg-white"
                         style={{
                           left: `${placement.x * 100}%`,
                           top: `${placement.y * 100}%`,

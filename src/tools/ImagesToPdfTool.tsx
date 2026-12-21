@@ -25,7 +25,7 @@ export default function ImagesToPdfTool() {
           <Dropzone
             accept="image/png,image/jpeg,image/webp"
             onFiles={(f) => setFiles((prev) => [...prev, ...f])}
-            hint="JPG, PNG or WebP — sorted by the order below"
+            hint="JPG, PNG or WebP, sorted by the order below"
           />
           <FileChips
             files={files}

@@ -128,7 +128,7 @@ export default function CompareTool() {
       <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-400">Original</p>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate">Original</p>
             {left ? (
               <FileChips files={[left]} onClear={() => setLeft(null)} />
             ) : (
@@ -136,7 +136,7 @@ export default function CompareTool() {
             )}
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-400">Revised</p>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate">Revised</p>
             {right ? (
               <FileChips files={[right]} onClear={() => setRight(null)} />
             ) : (
@@ -153,29 +153,29 @@ export default function CompareTool() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium">{summary}</p>
-              <div className="flex gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1 text-xs">
+              <div className="flex gap-1 rounded-lg border border-taupe bg-white p-1 text-xs">
                 {(['changes', 'all'] as const).map((f) => (
                   <button
                     key={f}
                     onClick={() => setFilter(f)}
-                    className={`rounded px-2 py-1 ${filter === f ? 'bg-accent text-white' : 'text-ink-400'}`}
+                    className={`rounded px-2 py-1 ${filter === f ? 'bg-ink text-canvas' : 'text-slate'}`}
                   >
                     {f === 'changes' ? 'Changes only' : 'Full text'}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="max-h-[32rem] overflow-auto rounded-xl border border-ink-700 bg-ink-900 p-3 font-mono text-xs">
-              {shown.length === 0 && <p className="text-ink-400">No differences.</p>}
+            <div className="max-h-[32rem] overflow-auto rounded-xl border border-taupe bg-white p-3 font-mono text-xs">
+              {shown.length === 0 && <p className="text-slate">No differences.</p>}
               {shown.map((l, i) => (
                 <div
                   key={i}
                   className={
                     l.kind === 'add'
-                      ? 'bg-emerald-500/15 text-emerald-200'
+                      ? 'bg-[#1a7f37]/10 text-[#1a7f37]'
                       : l.kind === 'del'
-                        ? 'bg-red-500/15 text-red-300 line-through decoration-red-400/50'
-                        : 'text-ink-400'
+                        ? 'bg-signal/10 text-[#9a3a0a] line-through decoration-signal/50'
+                        : 'text-slate'
                   }
                 >
                   <span className="mr-2 select-none opacity-60">{l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}</span>

@@ -63,19 +63,19 @@ export function PageSelector({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-400">
+        <span className="text-xs font-bold uppercase tracking-[0.04em] text-slate">
           {label} ({selected.size}/{thumbs.length})
         </span>
         {onToggleAll && (
           <button
-            className="text-xs text-accent hover:underline"
+            className="text-xs text-link hover:underline"
             onClick={() => onToggleAll(selected.size !== thumbs.length)}
           >
             {selected.size === thumbs.length ? 'Deselect all' : 'Select all'}
           </button>
         )}
       </div>
-      <div className="grid max-h-[26rem] grid-cols-3 gap-3 overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-3 sm:grid-cols-4 md:grid-cols-5">
+      <div className="grid max-h-[26rem] grid-cols-3 gap-3 overflow-y-auto rounded-stadium border border-taupe bg-white p-3 sm:grid-cols-4 md:grid-cols-5">
         {thumbs.map((t) => {
           const on = selected.has(t.page)
           return (
@@ -83,16 +83,16 @@ export function PageSelector({
               key={t.page}
               onClick={() => onToggle(t.page)}
               className={`group relative overflow-hidden rounded-lg border-2 transition ${
-                on ? 'border-accent' : 'border-transparent hover:border-ink-600'
+                on ? 'border-signal' : 'border-transparent hover:border-slate'
               }`}
             >
               <img src={t.url} alt={`Page ${t.page}`} className="w-full" />
-              <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white">
+              <span className="absolute bottom-1 left-1 rounded bg-ink/70 px-1.5 py-0.5 text-[11px] text-canvas">
                 {t.page}
               </span>
               {on && (
-                <span className="absolute right-1 top-1 rounded-full bg-accent p-0.5">
-                  <Check className="h-3 w-3 text-white" />
+                <span className="absolute right-1 top-1 rounded-full bg-signal p-0.5">
+                  <Check className="h-3 w-3 text-canvas" />
                 </span>
               )}
             </button>

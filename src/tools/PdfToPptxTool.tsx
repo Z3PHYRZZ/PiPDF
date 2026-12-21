@@ -120,7 +120,7 @@ export default function PdfToPptxTool() {
               color: '333333',
             })
           } else if (!page.lines.length) {
-            slide.addText('(this page had no extractable text — try the Page images layout)', {
+            slide.addText('(this page had no extractable text, try the Page images layout)', {
               x: 0.5,
               y: 1.35,
               w: W - 1,
@@ -168,10 +168,10 @@ export default function PdfToPptxTool() {
                   ]}
                 />
               </Field>
-              <p className="text-sm text-ink-400">
-                <strong className="text-ink-300">Page images</strong> keeps the look exactly: each page is a
-                picture. <strong className="mx-1 text-ink-300">Image + text</strong> adds the page text beside
-                the picture. <strong className="mx-1 text-ink-300">Editable text</strong> rebuilds slides from
+              <p className="text-sm text-slate">
+                <strong className="text-charcoal">Page images</strong> keeps the look exactly: each page is a
+                picture. <strong className="mx-1 text-charcoal">Image + text</strong> adds the page text beside
+                the picture. <strong className="mx-1 text-charcoal">Editable text</strong> rebuilds slides from
                 the text layer, so you can edit them in PowerPoint.
               </p>
               {layout !== 'text' && (
@@ -187,7 +187,7 @@ export default function PdfToPptxTool() {
                   />
                 </Field>
               )}
-              {progress && <p className="animate-pulse-soft text-sm text-accent">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <Presentation className="h-4 w-4" /> Convert to PowerPoint

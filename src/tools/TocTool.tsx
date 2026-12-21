@@ -57,7 +57,7 @@ export default function TocTool() {
                     />
                     <button
                       aria-label="Remove entry"
-                      className="rounded-lg border border-ink-700 px-3 text-ink-400 hover:text-white"
+                      className="rounded-lg border border-taupe px-3 text-slate hover:text-canvas"
                       onClick={() => setEntries(entries.filter((_, j) => j !== i))}
                     >
                       <Trash2 className="h-4 w-4" />

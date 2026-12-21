@@ -61,12 +61,12 @@ export default function SanitizeTool() {
                   <label
                     key={o.key}
                     className={`flex items-start gap-3 rounded-xl border p-3 transition ${
-                      selected.has(o.key) ? 'border-accent/60 bg-accent-soft' : 'border-ink-700 bg-ink-900'
+                      selected.has(o.key) ? 'border-signal/60 bg-bone' : 'border-taupe bg-white'
                     } ${!o.supported ? 'opacity-50' : ''}`}
                   >
                     <input
                       type="checkbox"
-                      className="mt-1 h-4 w-4 accent-[#4f8cff]"
+                      className="mt-1 h-4 w-4 accent-signal"
                       checked={selected.has(o.key)}
                       disabled={!o.supported}
                       onChange={() => toggle(o.key)}
@@ -74,14 +74,14 @@ export default function SanitizeTool() {
                     <span>
                       <span className="block font-medium">
                         {o.label}
-                        {!o.supported && <span className="ml-2 text-xs text-ink-400">needs full annotation parser</span>}
+                        {!o.supported && <span className="ml-2 text-xs text-slate">needs full annotation parser</span>}
                       </span>
-                      <span className="block text-sm text-ink-400">{o.description}</span>
+                      <span className="block text-sm text-slate">{o.description}</span>
                     </span>
                   </label>
                 ))}
               </div>
-              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+              <p className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
                 Sanitizing keeps the visible content. Link annotations are kept because removing them safely
                 needs per-annotation parsing. Re-save the file after any redaction.
               </p>

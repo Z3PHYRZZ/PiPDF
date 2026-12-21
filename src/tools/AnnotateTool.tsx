@@ -210,7 +210,7 @@ export default function AnnotateTool() {
                 <Field label="Color">
                   <input
                     type="color"
-                    className="h-9 w-16 cursor-pointer rounded-lg border border-ink-700 bg-ink-900"
+                    className="h-9 w-16 cursor-pointer rounded-lg border border-taupe bg-white"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
                   />
@@ -246,7 +246,7 @@ export default function AnnotateTool() {
 
               {preview && (
                 <div>
-                  <p className="mb-2 flex items-center gap-2 text-xs text-ink-400">
+                  <p className="mb-2 flex items-center gap-2 text-xs text-slate">
                     {tool === 'highlight' && <><Highlighter className="h-3.5 w-3.5" /> Drag a box over text</>}
                     {tool === 'underline' && <><UnderlineIcon className="h-3.5 w-3.5" /> Drag along the text</>}
                     {tool === 'ink' && <><PenLine className="h-3.5 w-3.5" /> Draw with the mouse</>}
@@ -254,7 +254,7 @@ export default function AnnotateTool() {
                   </p>
                   <div
                     ref={wrapRef}
-                    className="relative mx-auto max-w-xl cursor-crosshair select-none overflow-hidden rounded-xl border border-ink-700"
+                    className="relative mx-auto max-w-xl cursor-crosshair select-none overflow-hidden rounded-xl border border-taupe"
                     onMouseDown={onDown}
                     onMouseMove={onMove}
                     onMouseUp={onUp}
@@ -322,13 +322,13 @@ export default function AnnotateTool() {
                 </div>
               )}
 
-              <div className="flex items-center gap-3 text-sm text-ink-400">
+              <div className="flex items-center gap-3 text-sm text-slate">
                 <span>
                   {shapes.length} annotation{shapes.length === 1 ? '' : 's'}
                 </span>
                 {shapes.length > 0 && (
                   <button
-                    className="flex items-center gap-1 hover:text-white"
+                    className="flex items-center gap-1 hover:text-canvas"
                     onClick={() => setShapes([])}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Clear all

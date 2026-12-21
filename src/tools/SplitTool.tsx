@@ -75,7 +75,7 @@ export default function SplitTool() {
               {thumbError && <ErrorNote message={thumbError} />}
               {numPages > 0 && (
                 <>
-                  <p className="flex items-center gap-2 text-sm text-ink-400">
+                  <p className="flex items-center gap-2 text-sm text-slate">
                     <FileText className="h-4 w-4" /> {numPages} pages
                   </p>
                   <Segmented
@@ -90,7 +90,7 @@ export default function SplitTool() {
                   {mode === 'ranges' && (
                     <Field label="Ranges (e.g. 1-3, 5, 8-10)">
                       <input
-                        className="w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm focus:border-accent focus:outline-none"
+                        className="w-full rounded-lg border border-taupe bg-white px-3 py-2 text-sm focus:border-signal focus:outline-none"
                         value={ranges}
                         onChange={(e) => setRanges(e.target.value)}
                         placeholder={`1-3, 5  (this file has ${numPages} pages)`}
@@ -103,7 +103,7 @@ export default function SplitTool() {
                         type="number"
                         min={1}
                         max={numPages}
-                        className="w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm focus:border-accent focus:outline-none"
+                        className="w-full rounded-lg border border-taupe bg-white px-3 py-2 text-sm focus:border-signal focus:outline-none"
                         value={every}
                         onChange={(e) => setEvery(Math.max(1, Number(e.target.value) || 1))}
                       />

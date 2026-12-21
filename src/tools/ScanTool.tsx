@@ -156,7 +156,7 @@ export default function ScanTool() {
           </div>
 
           {streaming && (
-            <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-ink-700 bg-black">
+            <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-taupe bg-black">
               <video ref={videoRef} className="block w-full" playsInline muted />
             </div>
           )}
@@ -186,25 +186,25 @@ export default function ScanTool() {
               </select>
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-ink-300">
-            <input type="checkbox" className="h-4 w-4 accent-[#4f8cff]" checked={autoEnhance} onChange={(e) => setAutoEnhance(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm text-charcoal">
+            <input type="checkbox" className="h-4 w-4 accent-signal" checked={autoEnhance} onChange={(e) => setAutoEnhance(e.target.checked)} />
             Auto-enhance (contrast stretch)
           </label>
 
           {shots.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm text-ink-400">
+              <div className="flex items-center justify-between text-sm text-slate">
                 <span>{shots.length} page(s)</span>
-                <button className="flex items-center gap-1 hover:text-white" onClick={() => setShots([])}>
+                <button className="flex items-center gap-1 hover:text-canvas" onClick={() => setShots([])}>
                   <RefreshCw className="h-3.5 w-3.5" /> Clear
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {shots.map((s, i) => (
-                  <div key={i} className="relative overflow-hidden rounded-lg border border-ink-700">
+                  <div key={i} className="relative overflow-hidden rounded-lg border border-taupe">
                     <img src={s.url} alt={`Page ${i + 1}`} className="w-full" />
                     <button
-                      className="absolute right-1 top-1 rounded bg-black/70 px-1.5 text-xs text-white"
+                      className="absolute right-1 top-1 rounded bg-black/70 px-1.5 text-xs text-canvas"
                       onClick={() => setShots((prev) => prev.filter((_, j) => j !== i))}
                     >
                       ×

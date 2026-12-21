@@ -52,7 +52,7 @@ export default function PageNumbersTool() {
                       key={p}
                       onClick={() => setPosition(p)}
                       className={`rounded-lg border px-2 py-1.5 text-xs capitalize ${
-                        position === p ? 'border-accent bg-accent-soft text-accent' : 'border-ink-700 bg-ink-900 text-ink-400'
+                        position === p ? 'border-signal bg-bone text-[#9a3a0a]' : 'border-taupe bg-white text-slate'
                       }`}
                     >
                       {p.replace('-', ' ')}

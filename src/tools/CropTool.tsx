@@ -99,12 +99,12 @@ export default function CropTool() {
               {thumbError && <ErrorNote message={thumbError} />}
               {preview && (
                 <div>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-400">
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate">
                     Drag to draw the crop box
                   </p>
                   <div
                     ref={wrapRef}
-                    className="relative mx-auto max-w-md cursor-crosshair select-none overflow-hidden rounded-xl border border-ink-700"
+                    className="relative mx-auto max-w-md cursor-crosshair select-none overflow-hidden rounded-xl border border-taupe"
                     onMouseDown={onMouseDown}
                     onMouseMove={onMouseMove}
                     onMouseUp={onMouseUp}
@@ -112,7 +112,7 @@ export default function CropTool() {
                   >
                     <img src={preview} alt="Page 1 preview" className="block w-full" />
                     <div
-                      className="pointer-events-none absolute border-2 border-accent bg-accent/10"
+                      className="pointer-events-none absolute border-2 border-signal bg-white"
                       style={{
                         left: `${box.x * 100}%`,
                         top: `${box.y * 100}%`,

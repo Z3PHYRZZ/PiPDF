@@ -68,7 +68,7 @@ export default function BatesTool() {
                       key={p}
                       onClick={() => setPosition(p)}
                       className={`rounded-lg border px-2 py-1.5 text-xs capitalize ${
-                        position === p ? 'border-accent bg-accent-soft text-accent' : 'border-ink-700 bg-ink-900 text-ink-400'
+                        position === p ? 'border-signal bg-bone text-[#9a3a0a]' : 'border-taupe bg-white text-slate'
                       }`}
                     >
                       {p.replace('-', ' ')}
@@ -76,8 +76,8 @@ export default function BatesTool() {
                   ))}
                 </div>
               </Field>
-              <p className="text-sm text-ink-400">
-                Preview: <span className="font-mono text-ink-300">{prefix}{String(start).padStart(Math.max(1, digits), '0')}</span>
+              <p className="text-sm text-slate">
+                Preview: <span className="font-mono text-charcoal">{prefix}{String(start).padStart(Math.max(1, digits), '0')}</span>
               </p>
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>

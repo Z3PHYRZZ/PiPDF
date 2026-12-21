@@ -59,7 +59,7 @@ export default function PdfToImagesTool() {
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
               {numPages > 0 && (
-                <p className="flex items-center gap-2 text-sm text-ink-400">
+                <p className="flex items-center gap-2 text-sm text-slate">
                   <FileText className="h-4 w-4" /> {numPages} pages
                 </p>
               )}
@@ -81,10 +81,10 @@ export default function PdfToImagesTool() {
                   max={600}
                   value={dpi}
                   onChange={(e) => setDpi(Math.max(72, Math.min(600, Number(e.target.value) || 144)))}
-                  className="w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm focus:border-accent focus:outline-none"
+                  className="w-full rounded-lg border border-taupe bg-white px-3 py-2 text-sm focus:border-signal focus:outline-none"
                 />
               </Field>
-              {progress && <p className="animate-pulse-soft text-sm text-accent">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 Convert to {format.toUpperCase()}

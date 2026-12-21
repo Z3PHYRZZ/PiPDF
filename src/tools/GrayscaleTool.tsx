@@ -59,7 +59,7 @@ export default function GrayscaleTool() {
           ) : (
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
-              {progress && <p className="animate-pulse-soft text-sm text-accent">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 Convert to grayscale

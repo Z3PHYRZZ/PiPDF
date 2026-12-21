@@ -40,9 +40,9 @@ export default function RedactTool() {
         <>
           <ResultCard result={result} onReset={reset} />
           {report && (
-            <div className="rounded-2xl border border-ink-700 bg-ink-900 p-4 text-sm">
-              <p className="mb-2 font-semibold text-emerald-300">Verification report</p>
-              <ul className="space-y-1 text-ink-300">
+            <div className="rounded-2xl border border-taupe bg-white p-4 text-sm">
+              <p className="mb-2 font-semibold text-[#1a7f37]">Verification report</p>
+              <ul className="space-y-1 text-charcoal">
                 {Object.entries(report.found).map(([term, count]) => (
                   <li key={term}>
                     <span className="font-mono">{term}</span>: {count} located and removed
@@ -50,7 +50,7 @@ export default function RedactTool() {
                 ))}
                 <li>Pages modified: {report.pagesTouched}</li>
                 <li>Text still present: {report.keptChars.toLocaleString()} characters</li>
-                <li className="text-emerald-300">Re-extracted text contains none of the redacted terms.</li>
+                <li className="text-[#1a7f37]">Re-extracted text contains none of the redacted terms.</li>
               </ul>
             </div>
           )}
@@ -70,17 +70,17 @@ export default function RedactTool() {
                   onChange={(e) => setTerms(e.target.value)}
                 />
               </Field>
-              <label className="flex items-center gap-2 text-sm text-ink-300">
+              <label className="flex items-center gap-2 text-sm text-charcoal">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-[#4f8cff]"
+                  className="h-4 w-4 accent-signal"
                   checked={blackBoxes}
                   onChange={(e) => setBlackBoxes(e.target.checked)}
                 />
                 Draw a black box where content was removed
               </label>
 
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+              <div className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
                 <p className="mb-1 font-semibold">This is a real redaction, not a cover-up.</p>
                 <p>
                   The characters are deleted from the PDF content stream, so copy/paste and text extraction
@@ -93,7 +93,7 @@ export default function RedactTool() {
                 </p>
               </div>
 
-              {progress && <p className="animate-pulse-soft text-sm text-accent">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <ShieldAlert className="h-4 w-4" /> Redact and verify

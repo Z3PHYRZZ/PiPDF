@@ -134,15 +134,15 @@ export default function FillFormTool() {
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
               {loadingFields && (
-                <p className="flex items-center gap-2 text-sm text-ink-400">
+                <p className="flex items-center gap-2 text-sm text-slate">
                   <FileText className="h-4 w-4" /> Reading form fields...
                 </p>
               )}
               {!loadingFields && fields.length > 0 && (
                 <div className="space-y-3">
                   {fields.map((f) => (
-                    <div key={f.name} className="rounded-xl border border-ink-700 bg-ink-900 p-3">
-                      <p className="mb-2 truncate text-xs font-medium uppercase tracking-wide text-ink-400">
+                    <div key={f.name} className="rounded-xl border border-taupe bg-white p-3">
+                      <p className="mb-2 truncate text-xs font-medium uppercase tracking-wide text-slate">
                         {f.name}
                       </p>
                       {f.type === 'text' && (
@@ -152,7 +152,7 @@ export default function FillFormTool() {
                         <label className="flex items-center gap-2 text-sm">
                           <input
                             type="checkbox"
-                            className="h-4 w-4 accent-[#4f8cff]"
+                            className="h-4 w-4 accent-signal"
                             checked={f.checked}
                             onChange={(e) => update(f.name, { checked: e.target.checked })}
                           />
@@ -165,7 +165,7 @@ export default function FillFormTool() {
                           value={f.value}
                           onChange={(e) => update(f.name, { value: e.target.value })}
                         >
-                          <option value="">—</option>
+                          <option value=""></option>
                           {f.options.map((o) => (
                             <option key={o} value={o}>
                               {o}
@@ -173,13 +173,13 @@ export default function FillFormTool() {
                           ))}
                         </select>
                       )}
-                      {f.type === 'unknown' && <p className="text-sm text-ink-400">Unsupported field type</p>}
+                      {f.type === 'unknown' && <p className="text-sm text-slate">Unsupported field type</p>}
                     </div>
                   ))}
-                  <label className="flex items-center gap-2 text-sm text-ink-300">
+                  <label className="flex items-center gap-2 text-sm text-charcoal">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[#4f8cff]"
+                      className="h-4 w-4 accent-signal"
                       checked={flattenAfter}
                       onChange={(e) => setFlattenAfter(e.target.checked)}
                     />

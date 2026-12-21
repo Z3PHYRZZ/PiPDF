@@ -127,7 +127,7 @@ export default function CreateFormTool() {
               <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                 <div>
                   {preview && (
-                    <div className="overflow-hidden rounded-xl border border-ink-700">
+                    <div className="overflow-hidden rounded-xl border border-taupe">
                       <img src={preview} alt={`Page ${page}`} className="w-full" />
                     </div>
                   )}
@@ -145,7 +145,7 @@ export default function CreateFormTool() {
                       }
                     />
                   </Field>
-                  <p className="text-xs text-ink-400">
+                  <p className="text-xs text-slate">
                     Position is set as a fraction of page width/height, measured from the bottom-left.
                     Typical text field: x 0.15, y 0.20, w 0.40, h 0.03.
                   </p>
@@ -157,7 +157,7 @@ export default function CreateFormTool() {
 
               <div className="space-y-3">
                 {fields.map((f, i) => (
-                  <div key={i} className="rounded-xl border border-ink-700 bg-ink-900 p-3">
+                  <div key={i} className="rounded-xl border border-taupe bg-white p-3">
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Field label="Name">
                         <input className={inputCls} value={f.name} onChange={(e) => update(i, { name: e.target.value })} />
@@ -200,7 +200,7 @@ export default function CreateFormTool() {
                       ))}
                     </div>
                     <button
-                      className="mt-2 flex items-center gap-1 text-xs text-ink-400 hover:text-red-400"
+                      className="mt-2 flex items-center gap-1 text-xs text-slate hover:text-[#9a3a0a]"
                       onClick={() => setFields((prev) => prev.filter((_, j) => j !== i))}
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Remove field

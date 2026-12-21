@@ -1,16 +1,35 @@
 @import 'tailwindcss';
+@import '@fontsource/sofia-sans/400.css';
+@import '@fontsource/sofia-sans/500.css';
+@import '@fontsource/sofia-sans/600.css';
+@import '@fontsource/sofia-sans/700.css';
 
+/*
+  PiPDF design tokens, from DESIGN.md (Mastercard direction).
+  One-font system: Sofia Sans (MarkForMC stand-in). Weights 450 not shipped;
+  body uses 400 with letter-spacing -0.005em to compensate (DESIGN.md note).
+  Palette: 3 core (canvas, lifted, ink) + 1 accent (signal orange). Brand
+  red/yellow never appear as UI color; the two-circle mark is the only place.
+*/
 @theme {
-  --color-ink-950: #0b0d10;
-  --color-ink-900: #111419;
-  --color-ink-850: #161a21;
-  --color-ink-800: #1b2029;
-  --color-ink-700: #262c38;
-  --color-ink-600: #39414f;
-  --color-ink-400: #7d8798;
-  --color-ink-300: #a4adbb;
-  --color-accent: #4f8cff;
-  --color-accent-soft: #1d2c47;
+  --color-canvas: #f3f0ee; /* page canvas, warm putty */
+  --color-lifted: #fcfbfa; /* one step lighter, paper on paper */
+  --color-bone: #f4f4f4; /* cool sub-surface inside components */
+  --color-ink: #141413; /* warm near-black: text, CTAs, footer */
+  --color-charcoal: #262627; /* softer black text alternate */
+  --color-slate: #696969; /* muted secondary text, AA on canvas at 16px */
+  --color-taupe: #d1cdc7; /* whisper: borders, disabled only */
+  --color-signal: #cf4500; /* the one accent: eyebrow dots, focus, progress */
+  --color-arc: #f37338; /* orbital arcs, active indicator only */
+  --color-mc-red: #eb001b; /* logo left circle only */
+  --color-mc-yellow: #f79e1b; /* logo right circle only */
+  --color-link: #3860be; /* inline links */
+
+  --font-sans: 'Sofia Sans', Arial, sans-serif;
+
+  --radius-pill: 999px;
+  --radius-stadium: 40px;
+  --radius-cta: 20px;
 }
 
 html,
@@ -18,38 +37,47 @@ body,
 #root {
   height: 100%;
 }
-
 body {
   margin: 0;
-  background: var(--color-ink-950);
-  color: #e9edf4;
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
 }
-
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-600) transparent;
+  scrollbar-color: var(--color-taupe) transparent;
 }
-
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-ink-600);
+  background: var(--color-taupe);
   border-radius: 99px;
 }
-
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-signal);
   outline-offset: 2px;
 }
-
-@keyframes pulse-soft {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+button:not(:disabled),
+a,
+label:has(input[type='checkbox']),
+label:has(input[type='radio']),
+select {
+  cursor: pointer;
 }
-.animate-pulse-soft {
-  animation: pulse-soft 1.4s ease-in-out infinite;
+button:disabled {
+  cursor: not-allowed;
+}
+::selection {
+  background: #f3733833;
 }

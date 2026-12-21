@@ -48,22 +48,22 @@ export default function PdfToMarkdownTool() {
           ) : (
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
-              <label className="flex items-center gap-2 text-sm text-ink-300">
+              <label className="flex items-center gap-2 text-sm text-charcoal">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-[#4f8cff]"
+                  className="h-4 w-4 accent-signal"
                   checked={pageBreaks}
                   onChange={(e) => setPageBreaks(e.target.checked)}
                 />
                 Separate PDF pages with a horizontal rule
               </label>
-              <p className="text-sm text-ink-400">
+              <p className="text-sm text-slate">
                 Headings come from the text layer: lines at least 1.6× the body size become{' '}
-                <code className="text-ink-300">##</code>, 1.35× become{' '}
-                <code className="text-ink-300">###</code>, and short unpunctuated lines become{' '}
-                <code className="text-ink-300">####</code>. Scans need OCR first.
+                <code className="text-charcoal">##</code>, 1.35× become{' '}
+                <code className="text-charcoal">###</code>, and short unpunctuated lines become{' '}
+                <code className="text-charcoal">####</code>. Scans need OCR first.
               </p>
-              {progress && <p className="animate-pulse-soft text-sm text-accent">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <FileCode2 className="h-4 w-4" /> Convert to Markdown

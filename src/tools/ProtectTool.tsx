@@ -54,7 +54,7 @@ export default function ProtectTool() {
                   />
                 </Field>
               </div>
-              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+              <p className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
                 There is no recovery. If you lose the password, the file stays locked.
               </p>
               {error && <ErrorNote message={error} />}

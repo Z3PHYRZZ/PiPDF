@@ -89,7 +89,7 @@ export default function WatermarkTool() {
                   <Field label="Color">
                     <input
                       type="color"
-                      className="h-9 w-full cursor-pointer rounded-lg border border-ink-700 bg-ink-900"
+                      className="h-9 w-full cursor-pointer rounded-lg border border-taupe bg-white"
                       value={color}
                       onChange={(e) => setColor(e.target.value)}
                     />
@@ -128,7 +128,7 @@ export default function WatermarkTool() {
                       key={p}
                       onClick={() => setPosition(p)}
                       className={`rounded-lg border px-2 py-1.5 text-xs capitalize ${
-                        position === p ? 'border-accent bg-accent-soft text-accent' : 'border-ink-700 bg-ink-900 text-ink-400'
+                        position === p ? 'border-signal bg-bone text-[#9a3a0a]' : 'border-taupe bg-white text-slate'
                       }`}
                     >
                       {p.replace('-', ' ')}

@@ -18,7 +18,6 @@ export function useToolRun() {
   const [error, setError] = useState('')
   const resultRef = useRef<RunResult | null>(null)
   resultRef.current = result
-
   const run = useCallback(async (fn: (setProgress: (s: string) => void) => Promise<RunResult>) => {
     setRunning(true)
     setError('')
@@ -34,27 +33,26 @@ export function useToolRun() {
       setProgress('')
     }
   }, [])
-
   const reset = useCallback(() => {
     setResult(null)
     setError('')
     setProgress('')
   }, [])
-
   return { running, progress, result, error, run, reset, setResult, setError }
 }
 
 export function ResultCard({ result, onReset }: { result: RunResult; onReset: () => void }) {
   const size = result.bytes ? formatBytes(result.bytes.length) : result.blob ? formatBytes(result.blob.size) : null
   return (
-    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+    <div className="rounded-stadium bg-lifted p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-semibold text-emerald-300">
-            Done — {result.filename}
+          <p className="flex items-center gap-2 font-semibold text-ink">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-signal" aria-hidden="true" />
+            Done, {result.filename}
           </p>
-          {size && <p className="text-sm text-ink-400">{size}</p>}
-          {result.note && <p className="mt-1 text-sm text-ink-300">{result.note}</p>}
+          {size && <p className="mt-0.5 text-sm text-slate">{size}</p>}
+          {result.note && <p className="mt-1 text-sm text-charcoal">{result.note}</p>}
         </div>
         <div className="flex gap-2">
           <Button
@@ -71,10 +69,10 @@ export function ResultCard({ result, onReset }: { result: RunResult; onReset: ()
               }
             }}
           >
-            <Download className="h-4 w-4" /> Download
+            <Download className="h-4 w-4" aria-hidden="true" /> Download
           </Button>
           <Button variant="ghost" onClick={onReset}>
-            <RotateCcw className="h-4 w-4" /> Start over
+            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Start over
           </Button>
         </div>
       </div>
@@ -96,8 +94,8 @@ export function ToolLayout({
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        <p className="mt-1 text-ink-400">{description}</p>
+        <h1 className="text-3xl font-medium tracking-[-0.02em] sm:text-4xl">{title}</h1>
+        <p className="mt-2 text-slate">{description}</p>
       </div>
       {children}
       {footer}

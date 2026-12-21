@@ -48,7 +48,7 @@ export default function BookletTool() {
                   ]}
                 />
               </Field>
-              <p className="rounded-xl border border-ink-700 bg-ink-900 p-3 text-sm text-ink-400">
+              <p className="rounded-xl border border-taupe bg-white p-3 text-sm text-slate">
                 Blank pages are added automatically when the page count is not a multiple of four.
               </p>
               {error && <ErrorNote message={error} />}

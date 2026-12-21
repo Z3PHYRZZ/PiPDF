@@ -45,20 +45,20 @@ export default function ReorderPagesTool() {
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
               {thumbError && <ErrorNote message={thumbError} />}
-              <div className="grid grid-cols-3 gap-3 rounded-xl border border-ink-700 bg-ink-900 p-3 sm:grid-cols-4 md:grid-cols-5">
+              <div className="grid grid-cols-3 gap-3 rounded-xl border border-taupe bg-white p-3 sm:grid-cols-4 md:grid-cols-5">
                 {current.map((p, i) => {
                   const t = byPage.get(p)
                   return (
                     <div key={`${p}-${i}`} className="space-y-1">
-                      <div className="overflow-hidden rounded-lg border border-ink-700">
+                      <div className="overflow-hidden rounded-lg border border-taupe">
                         {t && <img src={t.url} alt={`Page ${p}`} className="w-full" />}
                       </div>
-                      <div className="flex items-center justify-between text-xs text-ink-400">
+                      <div className="flex items-center justify-between text-xs text-slate">
                         <button
                           aria-label="Move left"
                           onClick={() => move(i, -1)}
                           disabled={i === 0}
-                          className="rounded p-1 hover:bg-ink-700 hover:text-white disabled:opacity-30"
+                          className="rounded p-1 hover:bg-bone hover:text-ink disabled:opacity-30"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
                         </button>
@@ -67,7 +67,7 @@ export default function ReorderPagesTool() {
                           aria-label="Move right"
                           onClick={() => move(i, 1)}
                           disabled={i === current.length - 1}
-                          className="rounded p-1 hover:bg-ink-700 hover:text-white disabled:opacity-30"
+                          className="rounded p-1 hover:bg-bone hover:text-ink disabled:opacity-30"
                         >
                           <ChevronRight className="h-3.5 w-3.5" />
                         </button>
