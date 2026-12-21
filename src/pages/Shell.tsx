@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ShieldCheck, Github } from 'lucide-react'
-import * as Lucide from 'lucide-react'
 import { tools, categories } from '../tools/registry'
 import { Wordmark } from '../components/Logo'
 
@@ -75,15 +74,6 @@ function Footer() {
       </div>
     </footer>
   )
-}
-
-export function Icon({ name, className }: { name: string; className?: string }) {
-  const key = name
-    .split('-')
-    .map((s) => s[0].toUpperCase() + s.slice(1))
-    .join('')
-  const Cmp = (Lucide as unknown as Record<string, Lucide.LucideIcon>)[key] ?? Lucide.File
-  return <Cmp className={className} strokeWidth={1.6} aria-hidden="true" />
 }
 
 export { Suspense }
