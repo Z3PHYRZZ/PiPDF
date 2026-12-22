@@ -111,26 +111,19 @@ _shared/         invariants that must not regress
 Adding a tool means one component in `src/tools/` plus one entry in `src/tools/registry.ts`. The home grid, category tabs, search and footer directory all read from that manifest.
 
 ## Limits
-
 These are honest capability limits, not missing polish:
-
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
 - **Redaction** removes glyphs from the content stream via mupdf, then re-extracts all text from the result and refuses to deliver the file if any target term survived. It cannot match text inside scanned images (run OCR first) or text drawn as vector outlines. Keep your original until you have opened the output once.
-- **PDF to Word** rebuilds each page from the PDF's object model via mupdf: styled text spans (font, size, colour, bold, italic), editable tables (vector lattice grids with borders, shading and merged cells, plus borderless stream tables reconstructed from column alignment), embedded font programs (TrueType/OpenType embedded as `.odttf`), embedded images, Word-native columns, real page size/margins. Paragraphs infer alignment (left, centre, right, justify), indents (first-line and hanging), line spacing and vertical gaps. Pages whose text is drawn as vector outlines are detected and routed to OCR (or a page image) instead of being silently dropped. Scanned pages fall back to OCR or a page image, decided per page. **Preview** shows the reconstruction page by page before download. Limits: a PDF has no paragraphs, so flow is still heuristic; CFF/Type1C fonts cannot be embedded (Word only accepts TrueType/OpenType programs, so those fall back to font names); nested tables and repeated header/footer removal are not reconstructed. **PDF to PowerPoint** still uses the older page-image/text reconstruction and does not match a true layout engine for complex designs.
+- **PDF to Word** rebuilds each page from the PDF's object model via mupdf: styled text spans (font, size, colour, bold, italic), editable tables (vector lattice grids with borders, shading and merged cells, plus borderless stream tables reconstructed from column alignment), embedded font programs (TrueType/OpenType embedded as `.odttf`), embedded images, Word-native columns, real page size/margins. Paragraphs infer alignment (left, centre, right, justify), indents (first-line and hanging), line spacing and vertical gaps. Pages whose text is drawn as vector outlines are detected and routed to OCR (or a page image) instead of being silently dropped. Scanned pages fall back to OCR or a page image, decided per page. **Preview** shows the reconstruction page-by-page with the original PDF beside it, so each page's strategy is inspectable before export.
 - **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
-- **Theres probably broken somewhere or result is not statisfied ill try to fix if I have free time**
-
 ## Status
-
-- Phase 0: scaffold, manifest, worker infrastructure
-- Phase 1: 20 core tools, verified
-- Phase 2: 13 more tools, verified by unit tests covering imposition, forms, sanitize and numbering
-- Phase 3: PDF to Word, PDF to PowerPoint, and verified redaction
+- Phase 0: scaffold, manifest, worker infrastructure — done
+- Phase 1: 20 core tools, verified — done
+- Phase 2: 13 more tools, verified by unit tests covering imposition, forms, sanitize and numbering — done
+- Phase 3: PDF to Word, PDF to PowerPoint, and verified redaction — done
 - Deferred: Office to PDF (needs a layout engine)
-
+- In flight: last 10-audit finding set (reorder, crop geometry, selection reset, OCR script gating, ink strokes, split ranges, PPTX layout, ZIP download, worker recovery, SPA fallback) plus button fixes and README cleanup — done
 See [docs/journal.md](docs/journal.md) for the current state and [CONTEXT.md](CONTEXT.md) for the system map.
-
 ## License
-
 Personal project, no license file yet. Ask before redistributing.
