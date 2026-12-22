@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FileText, Download, RotateCcw, Eye, Columns2 } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Segmented } from '../components/ui'
 import { ToolLayout } from '../components/ToolShell'
@@ -28,7 +28,21 @@ export default function PdfToDocxTool() {
   const [result, setResult] = useState<ConvertResult | null>(null)
   const [originalPages, setOriginalPages] = useState<string[]>([])
   const [selected, setSelected] = useState(0)
+  const viewerRef = useRef<HTMLDivElement>(null)
+  const [viewerW, setViewerW] = useState(0)
   const [showOriginal, setShowOriginal] = useState(false)
+
+  // The preview page has a fixed point width; scale it to the visible
+  // viewer width so it never clips on the right.
+  useEffect(() => {
+    const el = viewerRef.current
+    if (!el) return
+    const measure = () => setViewerW(el.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [result])
   const [overrides, setOverrides] = useState<Record<number, PageStrategy>>({})
 
   const revokeOriginals = (urls: string[]) => {
@@ -210,22 +224,36 @@ export default function PdfToDocxTool() {
                   Page {current.page} / {result.previews.length}
                 </span>
               </div>
-              <div className="overflow-auto rounded-2xl border border-taupe bg-bone p-4">
-                <div className="mx-auto" style={{ width: `${Math.min(100, 760)}px` }}>
-                  {showOriginal ? (
-                    <img
-                      src={originalPages[selected]}
-                      alt={`Original page ${current.page}`}
-                      className="w-full rounded-lg border border-taupe"
-                    />
-                  ) : (
-                    <div
-                      className="origin-top-left rounded-lg border border-taupe bg-lifted [zoom:0.92]"
-                      style={{ width: `${current.width}pt`, height: `${current.height}pt` }}
-                      dangerouslySetInnerHTML={{ __html: current.html }}
-                    />
-                  )}
-                </div>
+              <div ref={viewerRef} className="overflow-auto rounded-2xl border border-taupe bg-bone p-4">
+                {showOriginal ? (
+                  <img
+                    src={originalPages[selected]}
+                    alt={`Original page ${current.page}`}
+                    className="mx-auto max-w-full rounded-lg border border-taupe"
+                  />
+                ) : (
+                  (() => {
+                    // Scale the fixed-point page to the visible viewer width.
+                    const pad = 32 // p-4 on both sides
+                    const available = Math.max(0, (viewerW || current.width) - pad)
+                    const natural = current.width * (96 / 72) // pt -> px
+                    const scale = Math.min(1, available / natural)
+                    const h = current.height * (96 / 72) * scale
+                    return (
+                      <div className="mx-auto" style={{ width: `${natural * scale}px`, height: `${h}px` }}>
+                        <div
+                          className="origin-top-left rounded-lg border border-taupe bg-lifted"
+                          style={{
+                            width: `${natural}px`,
+                            height: `${current.height * (96 / 72)}px`,
+                            transform: `scale(${scale})`,
+                          }}
+                          dangerouslySetInnerHTML={{ __html: current.html }}
+                        />
+                      </div>
+                    )
+                  })()
+                )}
               </div>
             </div>
           )}
