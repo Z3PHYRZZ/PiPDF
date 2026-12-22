@@ -13,7 +13,7 @@ export default function CropTool() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [box, setBox] = useState<Box>({ x: 0.05, y: 0.05, w: 0.9, h: 0.9 })
   const [preview, setPreview] = useState('')
-  const { thumbs, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
   // Selections are per-file: clear them whenever the input file changes.
   useEffect(() => {
@@ -83,9 +83,20 @@ export default function CropTool() {
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
       if (box.w < 0.05 || box.h < 0.05) throw new Error('Drag a crop box on the preview first.')
-      const pages = selected.size ? [...selected] : thumbs.map((t) => t.page)
+      const pages = selected.size ? [...selected] : Array.from({ length: numPages }, (_, i) => i + 1)
       const bytes = await readBytes(file)
-      const out = await runPdfTask({ type: 'crop', file: bytes, pages, box })
+      // The preview shows page 1 through pdf.js's viewport, which applies
+      // the page's /Rotate. Send the viewport geometry so the worker can
+      // map the box through the inverse transform per page.
+      const doc = await loadPdfJs(bytes)
+      const vp = (await doc.getPage(1)).getViewport({ scale: 1 })
+      const out = await runPdfTask({
+        type: 'crop',
+        file: bytes,
+        pages,
+        box,
+        viewport: { rotation: vp.rotation, width: vp.width, height: vp.height },
+      })
       return { filename: 'cropped.pdf', bytes: out, note: `Crop applied to ${pages.length} pages.` }
     })
 

@@ -8,7 +8,7 @@ export type WorkerTask =
   | { type: 'extractPages'; file: ArrayBuffer; keep: number[] }
   | { type: 'reorderPages'; file: ArrayBuffer; order: number[] }
   | { type: 'rotate'; file: ArrayBuffer; pages: number[]; angle: number }
-  | { type: 'crop'; file: ArrayBuffer; pages: number[]; box: { x: number; y: number; w: number; h: number } }
+  | { type: 'crop'; file: ArrayBuffer; pages: number[]; box: { x: number; y: number; w: number; h: number }; viewport?: { rotation: number; width: number; height: number } }
   | { type: 'nup'; file: ArrayBuffer; per: number; landscape: boolean; margin: number }
   | { type: 'buildFromRenders'; images: ArrayBuffer[]; landscape: boolean }
   | { type: 'watermarkText'; file: ArrayBuffer; text: string; fontSize: number; opacity: number; rotation: number; color: [number, number, number]; position: string; pages: 'all' | 'odd' | 'even' | number[] }
@@ -320,23 +320,47 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
       return await doc.save()
     }
     case 'crop': {
-      // box fractions are measured on the pdf.js preview, which shows the
-      // page's CropBox with Y down. Convert per page: the preview's visible
-      // area is the CropBox; pdf-lib's setCropBox takes PDF-space coords
-      // (Y up, origin at MediaBox lower-left).
+      // box fractions are measured on the pdf.js preview of page 1, which
+      // shows the page's CropBox through the page's /Rotate with Y down.
+      // Convert per page through the inverse viewport transform:
+      //   preview (0..vpW, 0..vpH, Y down) -> PDF space (Y up, CropBox origin)
+      // A 90/270 rotation swaps the axes; the worker rotates the fractions
+      // back into unrotated page space before applying them.
       const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
       const set = new Set(task.pages)
+      const rot = ((task.viewport?.rotation ?? 0) % 360 + 360) % 360
       doc.getPages().forEach((p, i) => {
         if (!set.has(i + 1)) return
-        const { width, height } = p.getSize() // MediaBox size in pdf-lib
         const crop = p.getCropBox() // { x, y, width, height } in PDF space
         const vw = crop.width
         const vh = crop.height
-        const x = crop.x + task.box.x * vw
-        const w = task.box.w * vw
-        const h = task.box.h * vh
-        // viewport Y is down from the crop top; PDF Y is up from media origin
-        const y = crop.y + (vh - task.box.y * vh) - h
+        // Fractions in the ROTATED preview space:
+        let { x: fx, y: fy, w: fw, h: fh } = task.box
+        if (rot === 90) {
+          // preview x' = y, y' = vw - x - w (in fractions of swapped axes)
+          const nx = fy
+          const ny = 1 - fx - fw
+          fx = nx
+          fy = ny
+          const tw = fh
+          fh = fw
+          fw = tw
+        } else if (rot === 270) {
+          const nx = 1 - fy - fh
+          const ny = fx
+          fx = nx
+          fy = ny
+          const tw = fh
+          fh = fw
+          fw = tw
+        } else if (rot === 180) {
+          fx = 1 - fx - fw
+          fy = 1 - fy - fh
+        }
+        const x = crop.x + fx * vw
+        const w = fw * vw
+        const h = fh * vh
+        const y = crop.y + (vh - fy * vh) - h
         p.setCropBox(x, y, w, h)
         p.setMediaBox(x, y, w, h)
       })

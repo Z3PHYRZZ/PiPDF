@@ -38,7 +38,7 @@ export default function PdfToPptxTool() {
         const textColW = layout === 'split' ? W * 0.45 : 0
         const imgAreaW = W - 0.6 - textColW
         const cols = perSlide === 1 ? 1 : 2
-        const rows = perSlide === 1 ? 1 : 2
+        const rows = perSlide <= 2 ? 1 : 2
         const cellW = imgAreaW / cols
         const cellH = (H - 0.6) / rows
 
@@ -73,14 +73,19 @@ export default function PdfToPptxTool() {
             })
           }
           if (layout === 'split') {
-            const pageText = await pdf.getPage(start)
-            const content = await pageText.getTextContent()
-            const text = (content.items as { str?: string }[])
-              .map((i) => i.str ?? '')
-              .join(' ')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, 900)
+            // Every page in the group contributes text, in order.
+            const texts: string[] = []
+            for (let k = 0; k < perSlide && start + k <= pdf.numPages; k++) {
+              const pageText = await pdf.getPage(start + k)
+              const content = await pageText.getTextContent()
+              const t = (content.items as { str?: string }[])
+                .map((i) => i.str ?? '')
+                .join(' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+              if (t) texts.push(t)
+            }
+            const text = texts.join('\n\n').slice(0, 900)
             if (text) {
               slide.addText(text, {
                 x: 0.3 + imgAreaW + 0.15,

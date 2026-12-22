@@ -49,6 +49,16 @@ describe('crop box maps preview Y to PDF Y', () => {
   })
 })
 
+describe('parseRanges bounds', () => {
+  it('drops ranges entirely past the last page', () => {
+    // "9-12" on 5 pages must not become 5-9 (one-sided clamp bug).
+    expect(parseRanges('9-12', 5)).toEqual([])
+  })
+  it('clamps partially out-of-bounds ranges on both ends', () => {
+    expect(parseRanges('4-12', 5)).toEqual([4, 5])
+  })
+})
+
 describe('split keeps comma ranges as separate parts', () => {
   it('1-2,3-4 parses to two groups', () => {
     const groups: number[][] = []

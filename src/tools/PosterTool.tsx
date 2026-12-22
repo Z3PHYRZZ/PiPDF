@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { useThumbnails, PageSelector } from '../components/PageSelector'
@@ -12,8 +12,12 @@ export default function PosterTool() {
   const [customX, setCustomX] = useState(3)
   const [customY, setCustomY] = useState(3)
   const [overlap, setOverlap] = useState(18)
-  const { thumbs, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
+  // Selections are per-file: clear them whenever the input file changes.
+  useEffect(() => {
+    setSelected(new Set())
+  }, [file])
 
   const toggle = (p: number) =>
     setSelected((s) => {
@@ -31,7 +35,7 @@ export default function PosterTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
-      const pages = selected.size ? [...selected].sort((a, b) => a - b) : thumbs.map((t) => t.page)
+      const pages = selected.size ? [...selected].sort((a, b) => a - b) : Array.from({ length: numPages }, (_, i) => i + 1)
       if (!pages.length) throw new Error('No pages to tile.')
       const [tilesX, tilesY] = grid()
       const bytes = await readBytes(file)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Segmented } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
@@ -10,8 +10,12 @@ export default function RotateTool() {
   const [file, setFile] = useState<File | null>(null)
   const [angle, setAngle] = useState<'90' | '180' | '270'>('90')
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const { thumbs, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
+  // Selections are per-file: clear them whenever the input file changes.
+  useEffect(() => {
+    setSelected(new Set())
+  }, [file])
 
   const toggle = (p: number) =>
     setSelected((s) => {
@@ -23,7 +27,7 @@ export default function RotateTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
-      const pages = selected.size ? [...selected] : thumbs.map((t) => t.page)
+      const pages = selected.size ? [...selected] : Array.from({ length: numPages }, (_, i) => i + 1)
       const bytes = await readBytes(file)
       const out = await runPdfTask({ type: 'rotate', file: bytes, pages, angle: Number(angle) })
       return { filename: 'rotated.pdf', bytes: out, note: `${pages.length} pages rotated ${angle} degrees.` }

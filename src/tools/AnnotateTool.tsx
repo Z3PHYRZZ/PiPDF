@@ -20,6 +20,11 @@ export default function AnnotateTool() {
   const [color, setColor] = useState('#ffd400')
   const [size, setSize] = useState(16)
   const [shapes, setShapes] = useState<Shape[]>([])
+  // Annotations belong to one document: clear them when the file changes.
+  useEffect(() => {
+    setShapes([])
+    inkShapeRef.current = null
+  }, [file])
   const [preview, setPreview] = useState('')
   const [textValue, setTextValue] = useState('Note')
   const [pendingText, setPendingText] = useState<{ x: number; y: number } | null>(null)

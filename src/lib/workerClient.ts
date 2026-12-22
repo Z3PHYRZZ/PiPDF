@@ -4,18 +4,25 @@ let worker: Worker | null = null
 let seq = 0
 const pending = new Map<number, { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }>()
 
-function failAll(message: string) {
+function failAll(dead: Worker, message: string) {
+  // Only the worker that emitted the error may trigger recovery; a late
+  // error from an already-replaced worker must be ignored.
+  if (worker !== dead) return
+  worker = null
   const jobs = [...pending.values()]
   pending.clear()
   for (const p of jobs) p.reject(new Error(message))
-  // The worker is dead or unresponsive; recreate it on the next run.
-  worker = null
+  dead.onerror = null
+  dead.onmessageerror = null
+  dead.onmessage = null
+  dead.terminate()
 }
 
 function getWorker(): Worker {
   if (!worker) {
-    worker = new Worker(new URL('../workers/pdfWorker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (e: MessageEvent<{ id: number } & WorkerResponse>) => {
+    const w = new Worker(new URL('../workers/pdfWorker.ts', import.meta.url), { type: 'module' })
+    worker = w
+    w.onmessage = (e: MessageEvent<{ id: number } & WorkerResponse>) => {
       const { id, ...resp } = e.data
       const p = pending.get(id)
       if (p) {
@@ -23,11 +30,11 @@ function getWorker(): Worker {
         p.resolve(resp as WorkerResponse)
       }
     }
-    worker.onerror = (e) => {
-      failAll(e.message || 'The PDF engine crashed. Try again.')
+    w.onerror = (e) => {
+      failAll(w, e.message || 'The PDF engine crashed. Try again.')
     }
-    worker.onmessageerror = () => {
-      failAll('The PDF engine returned an unreadable message. Try again.')
+    w.onmessageerror = () => {
+      failAll(w, 'The PDF engine returned an unreadable message. Try again.')
     }
   }
   return worker
@@ -42,7 +49,7 @@ export function runTask(task: WorkerTask, transfer: Transferable[] = []): Promis
       w.postMessage({ id, task }, transfer)
     } catch (e) {
       pending.delete(id)
-      worker = null
+      if (worker === w) worker = null
       reject(e instanceof Error ? e : new Error(String(e)))
     }
   })

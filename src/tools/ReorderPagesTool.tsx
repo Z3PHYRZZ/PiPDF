@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
@@ -11,6 +11,10 @@ export default function ReorderPagesTool() {
   const [order, setOrder] = useState<number[]>([])
   const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
+  // The order belongs to one document: clear it whenever the file changes.
+  useEffect(() => {
+    setOrder([])
+  }, [file])
 
   // Sync order to thumbnails when they load. While loading, order derives
   // from numPages so Save can never act on a partial page list.

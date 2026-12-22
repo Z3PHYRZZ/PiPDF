@@ -91,9 +91,16 @@ export function parseRanges(input: string, max: number): number[] {
   for (const part of input.split(',').map((s) => s.trim()).filter(Boolean)) {
     const m = part.match(/^(\d+)\s*-\s*(\d+)$/)
     if (m) {
-      const a = Math.max(1, parseInt(m[1], 10))
-      const b = Math.min(max, parseInt(m[2], 10))
-      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) out.add(i)
+      const rawA = parseInt(m[1], 10)
+      const rawB = parseInt(m[2], 10)
+      // One-sided clamping creates reversed bounds ("9-12" on 5 pages would
+      // become 5-9). Validate first: a range entirely past the last page is
+      // dropped; a range partially past is clamped on both ends before the
+      // min/max swap, so no out-of-range page is ever emitted.
+      const lo = Math.max(1, Math.min(rawA, rawB))
+      const hi = Math.min(max, Math.max(rawA, rawB))
+      if (lo > max || hi < 1 || lo > hi) continue
+      for (let i = lo; i <= hi; i++) out.add(i)
     } else if (/^\d+$/.test(part)) {
       const n = parseInt(part, 10)
       if (n >= 1 && n <= max) out.add(n)
