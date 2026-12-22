@@ -13,7 +13,7 @@ export default function CropTool() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [box, setBox] = useState<Box>({ x: 0.05, y: 0.05, w: 0.9, h: 0.9 })
   const [preview, setPreview] = useState('')
-  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, ready, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
   // Selections are per-file: clear them whenever the input file changes.
   useEffect(() => {
@@ -139,14 +139,15 @@ export default function CropTool() {
                 </div>
               )}
               <PageSelector
+                  numPages={numPages}
                 thumbs={thumbs}
                 selected={selected}
                 onToggle={toggle}
-                onToggleAll={(on) => setSelected(on ? new Set(thumbs.map((t) => t.page)) : new Set())}
+                onToggleAll={(on) => setSelected(on ? new Set(Array.from({ length: numPages }, (_, i) => i + 1)) : new Set())}
                 label="Pages to crop (empty = all)"
               />
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running}>
+              <Button onClick={doRun} loading={running} disabled={!ready}>
                 <Crop className="h-4 w-4" /> Crop {selected.size || 'all'} pages
               </Button>
             </>

@@ -33,12 +33,14 @@ export default function PdfToPptxTool() {
       const W = landscape ? slideW : slideH
       const H = landscape ? slideH : slideW
 
+      let textExcerpted = false
       if (layout === 'image' || layout === 'split') {
         // 'split' reserves a text column on the right; images share the rest.
         const textColW = layout === 'split' ? W * 0.45 : 0
         const imgAreaW = W - 0.6 - textColW
         const cols = perSlide === 1 ? 1 : 2
         const rows = perSlide <= 2 ? 1 : 2
+
         const cellW = imgAreaW / cols
         const cellH = (H - 0.6) / rows
 
@@ -73,7 +75,11 @@ export default function PdfToPptxTool() {
             })
           }
           if (layout === 'split') {
-            // Every page in the group contributes text, in order.
+            // Every page in the group contributes text, in order. Give each
+            // page an equal slice of the column so a long first page cannot
+            // crowd out later pages entirely; the total is capped and the
+            // slide says when text was cut.
+            const perPage = Math.floor(1800 / Math.max(1, perSlide))
             const texts: string[] = []
             for (let k = 0; k < perSlide && start + k <= pdf.numPages; k++) {
               const pageText = await pdf.getPage(start + k)
@@ -83,9 +89,12 @@ export default function PdfToPptxTool() {
                 .join(' ')
                 .replace(/\s+/g, ' ')
                 .trim()
-              if (t) texts.push(t)
+              if (t) texts.push(t.slice(0, perPage))
             }
-            const text = texts.join('\n\n').slice(0, 900)
+            let text = texts.join('\n\n')
+            const capped = text.length > 1800
+            if (capped) text = text.slice(0, 1800) + '\n… (excerpt)'
+            if (capped) textExcerpted = true
             if (text) {
               slide.addText(text, {
                 x: 0.3 + imgAreaW + 0.15,
@@ -147,7 +156,7 @@ export default function PdfToPptxTool() {
         filename: `${ext}.pptx`,
         bytes: null,
         blob,
-        note: `${pdf.numPages} PDF pages → ${layout === 'image' ? Math.ceil(pdf.numPages / perSlide) : pdf.numPages} slides.`,
+        note: `${pdf.numPages} PDF pages → ${layout === 'image' ? Math.ceil(pdf.numPages / perSlide) : pdf.numPages} slides.${textExcerpted ? ' (text excerpted)' : ''}`,
       }
     })
 

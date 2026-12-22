@@ -44,11 +44,14 @@ export default function ScanTool() {
   const [streaming, setStreaming] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const cancelledRef = useRef(false)
   const { running, error, result, run, reset, setError } = useToolRun()
 
   useEffect(
     () => () => {
+      cancelledRef.current = true
       streamRef.current?.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
     },
     [],
   )
@@ -58,19 +61,13 @@ export default function ScanTool() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
       })
+      if (cancelledRef.current) {
+        // User navigated away while permission was pending: drop the stream.
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       streamRef.current = stream
       setStreaming(true)
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        try {
-          await videoRef.current.play()
-        } catch (e) {
-          const pe2 = e instanceof Error ? e : new Error(String(e))
-          setError(`Camera stream could not play: ${pe2.message}`)
-          stopCamera()
-          return
-        }
-      }
     } catch (e) {
       const err = e instanceof Error ? e : new Error(String(e))
       setError(err.name === 'NotAllowedError'
@@ -161,15 +158,17 @@ export default function ScanTool() {
                 </Button>
               </>
             ) : (
-              {hasCameraSupport ? (
-                <Button onClick={startCamera}>
-                  <Camera className="h-4 w-4" /> Open camera
-                </Button>
-              ) : (
-                <Button variant="ghost" disabled>
-                  <Camera className="h-4 w-4" /> Camera (unsupported)
-                </Button>
-              )}
+              <>
+                {hasCameraSupport ? (
+                  <Button onClick={startCamera}>
+                    <Camera className="h-4 w-4" /> Open camera
+                  </Button>
+                ) : (
+                  <Button variant="ghost" disabled>
+                    <Camera className="h-4 w-4" /> Camera (unsupported)
+                  </Button>
+                )}
+              </>
             )}
           </div>
 

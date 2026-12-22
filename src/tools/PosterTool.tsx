@@ -12,7 +12,7 @@ export default function PosterTool() {
   const [customX, setCustomX] = useState(3)
   const [customY, setCustomY] = useState(3)
   const [overlap, setOverlap] = useState(18)
-  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, ready, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
   // Selections are per-file: clear them whenever the input file changes.
   useEffect(() => {
@@ -63,10 +63,11 @@ export default function PosterTool() {
           <FileChips files={[file]} onClear={() => setFile(null)} />
           {thumbError && <ErrorNote message={thumbError} />}
           <PageSelector
+                  numPages={numPages}
             thumbs={thumbs}
             selected={selected}
             onToggle={toggle}
-            onToggleAll={(on) => setSelected(on ? new Set(thumbs.map((t) => t.page)) : new Set())}
+            onToggleAll={(on) => setSelected(on ? new Set(Array.from({ length: numPages }, (_, i) => i + 1)) : new Set())}
             label="Pages to tile (empty = all)"
           />
           <Field label="Grid">

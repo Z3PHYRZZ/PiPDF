@@ -8,6 +8,10 @@ export function useThumbnails(file: File | null, deps: unknown[] = []) {
   const [thumbs, setThumbs] = useState<Thumb[]>([])
   const [numPages, setNumPages] = useState(0)
   const [error, setError] = useState('')
+  // True only when every page has a rendered thumbnail. Tools that derive
+  // "all pages" or "Select all" from thumbnails must gate submission on this
+  // so a partially loaded list cannot silently drop pages.
+  const ready = numPages > 0 && thumbs.length === numPages
 
   useEffect(() => {
     let revoked: string[] = []
@@ -43,7 +47,7 @@ export function useThumbnails(file: File | null, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, ...deps])
 
-  return { thumbs, numPages, error }
+  return { thumbs, numPages, ready, error }
 }
 
 export function PageSelector({
@@ -51,27 +55,35 @@ export function PageSelector({
   selected,
   onToggle,
   onToggleAll,
+  numPages,
   label = 'Select pages',
 }: {
   thumbs: Thumb[]
   selected: Set<number>
   onToggle: (page: number) => void
   onToggleAll?: (sel: boolean) => void
+  // Total pages in the document; falls back to thumbs.length when unset.
+  numPages?: number
   label?: string
 }) {
-  if (!thumbs.length) return null
+  const total = numPages ?? thumbs.length
+  // Selection is only meaningful once every page is known: a partial
+  // thumbnail list would let "Select all" silently drop the rest.
+  const allLoaded = total > 0 && thumbs.length === total
+  if (!thumbs.length && !total) return null
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-[0.04em] text-slate">
-          {label} ({selected.size}/{thumbs.length})
+          {label} ({selected.size}/{total}){allLoaded ? '' : ' — loading…'}
         </span>
         {onToggleAll && (
           <button
-            className="text-xs text-link hover:underline"
-            onClick={() => onToggleAll(selected.size !== thumbs.length)}
+            className="text-xs text-link hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!allLoaded}
+            onClick={() => onToggleAll(selected.size !== total)}
           >
-            {selected.size === thumbs.length ? 'Deselect all' : 'Select all'}
+            {selected.size === total ? 'Deselect all' : 'Select all'}
           </button>
         )}
       </div>

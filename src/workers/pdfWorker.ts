@@ -328,9 +328,12 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
       // back into unrotated page space before applying them.
       const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
       const set = new Set(task.pages)
-      const rot = ((task.viewport?.rotation ?? 0) % 360 + 360) % 360
       doc.getPages().forEach((p, i) => {
         if (!set.has(i + 1)) return
+        // Mixed rotations: each page uses its OWN /Rotate, not the preview
+        // page's. The client viewport is only used when the page has none.
+        const pageAngle = p.getRotation().angle
+        const rot = (((pageAngle || task.viewport?.rotation || 0) % 360) + 360) % 360
         const crop = p.getCropBox() // { x, y, width, height } in PDF space
         const vw = crop.width
         const vh = crop.height

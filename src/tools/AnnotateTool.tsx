@@ -21,9 +21,14 @@ export default function AnnotateTool() {
   const [size, setSize] = useState(16)
   const [shapes, setShapes] = useState<Shape[]>([])
   // Annotations belong to one document: clear them when the file changes.
+  // A pending text placement or an in-flight drag would otherwise land on
+  // the replacement PDF.
   useEffect(() => {
     setShapes([])
+    setPendingText(null)
     inkShapeRef.current = null
+    inkRef.current = null
+    dragRef.current = null
   }, [file])
   const [preview, setPreview] = useState('')
   const [textValue, setTextValue] = useState('Note')

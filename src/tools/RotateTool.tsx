@@ -10,7 +10,7 @@ export default function RotateTool() {
   const [file, setFile] = useState<File | null>(null)
   const [angle, setAngle] = useState<'90' | '180' | '270'>('90')
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, ready, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
   // Selections are per-file: clear them whenever the input file changes.
   useEffect(() => {
@@ -27,6 +27,7 @@ export default function RotateTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
+      if (!ready) throw new Error('Still reading the PDF. Try again in a moment.')
       const pages = selected.size ? [...selected] : Array.from({ length: numPages }, (_, i) => i + 1)
       const bytes = await readBytes(file)
       const out = await runPdfTask({ type: 'rotate', file: bytes, pages, angle: Number(angle) })
@@ -55,14 +56,15 @@ export default function RotateTool() {
                 ]}
               />
               <PageSelector
+                  numPages={numPages}
                 thumbs={thumbs}
                 selected={selected}
                 onToggle={toggle}
-                onToggleAll={(on) => setSelected(on ? new Set(thumbs.map((t) => t.page)) : new Set())}
+                onToggleAll={(on) => setSelected(on ? new Set(Array.from({ length: numPages }, (_, i) => i + 1)) : new Set())}
                 label="Pages to rotate (empty = all)"
               />
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running}>
+              <Button onClick={doRun} loading={running} disabled={!ready}>
                 <RotateCw className="h-4 w-4" /> Rotate {selected.size || 'all'} pages
               </Button>
             </>
