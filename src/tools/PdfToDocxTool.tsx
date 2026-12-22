@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Download, RotateCcw, Eye, Columns2 } from 'lucide-react'
+import { FileText, Download, RotateCcw, Eye, Columns2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Segmented } from '../components/ui'
 import { ToolLayout } from '../components/ToolShell'
 import { readBytes, loadPdfJs, renderPageToBlob, formatBytes, downloadBytes } from '../lib/pdf'
@@ -220,8 +220,28 @@ export default function PdfToDocxTool() {
                 <Button variant={showOriginal ? 'primary' : 'ghost'} onClick={() => setShowOriginal(true)}>
                   <Eye className="h-4 w-4" /> Original PDF
                 </Button>
-                <span className="ml-auto text-xs text-slate">
-                  Page {current.page} / {result.previews.length}
+                <span className="ml-auto flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    className="h-7 px-2"
+                    disabled={selected === 0}
+                    onClick={() => setSelected((s) => Math.max(0, s - 1))}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="min-w-16 text-center text-xs text-slate">
+                    Page {current.page} / {result.previews.length}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    className="h-7 px-2"
+                    disabled={selected >= result.previews.length - 1}
+                    onClick={() => setSelected((s) => Math.min(result.previews.length - 1, s + 1))}
+                    aria-label="Next page"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
                 </span>
               </div>
               <div ref={viewerRef} className="overflow-auto rounded-2xl border border-taupe bg-bone p-4">

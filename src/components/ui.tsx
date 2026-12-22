@@ -112,6 +112,7 @@ export function Button({
   disabled,
   loading,
   className = '',
+  'aria-label': ariaLabel,
 }: {
   children: ReactNode
   onClick?: () => void
@@ -119,6 +120,7 @@ export function Button({
   disabled?: boolean
   loading?: boolean
   className?: string
+  'aria-label'?: string
 }) {
   const base =
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-cta px-6 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50'
@@ -128,7 +130,7 @@ export function Button({
     danger: 'bg-signal text-canvas hover:brightness-90',
   }[variant]
   return (
-    <button className={`${base} ${styles} ${className}`} onClick={onClick} disabled={disabled || loading}>
+    <button className={`${base} ${styles} ${className}`} onClick={onClick} disabled={disabled || loading} aria-label={ariaLabel}>
       {loading && (
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
       )}
