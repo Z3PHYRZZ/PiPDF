@@ -62,8 +62,8 @@ export default function ExtractImagesTool() {
       if (found.length === 1) {
         return { filename: found[0].name, bytes: null, blob: found[0].blob }
       }
-      await zipAndDownload(found.map((f) => ({ name: f.name, data: f.blob })), 'images.zip')
-      return { filename: 'images.zip', bytes: null, note: `${found.length} images extracted.` }
+      const zipBlob = await zipAndDownload(found.map((f) => ({ name: f.name, data: f.blob })), 'images.zip')
+      return { filename: 'images.zip', bytes: null, blob: zipBlob, note: `${found.length} images extracted.` }
     })
 
   return (

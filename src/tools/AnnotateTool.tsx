@@ -26,6 +26,7 @@ export default function AnnotateTool() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ x1: number; y1: number } | null>(null)
   const inkRef = useRef<[number, number][] | null>(null)
+  const inkShapeRef = useRef<number | null>(null)
   const { running, error, result, run, reset, setError } = useToolRun()
 
   useEffect(() => {
@@ -66,6 +67,12 @@ export default function AnnotateTool() {
     }
     if (tool === 'ink') {
       inkRef.current = [[x, y]]
+      // This gesture owns a fresh stroke; remember its shape index so later
+      // gestures never overwrite it.
+      setShapes((prev) => {
+        inkShapeRef.current = prev.length
+        return [...prev, { kind: 'ink', page, points: [[x, y]], color }]
+      })
       return
     }
     dragRef.current = { x1: x, y1: y }
@@ -74,14 +81,11 @@ export default function AnnotateTool() {
   const onMove = (e: React.MouseEvent) => {
     if (inkRef.current) {
       inkRef.current.push(rel(e))
+      const idx = inkShapeRef.current
       setShapes((prev) => {
+        if (idx == null || !prev[idx] || prev[idx].kind !== 'ink') return prev
         const next = [...prev]
-        const last = next[next.length - 1]
-        if (last && last.kind === 'ink' && last.page === page) {
-          next[next.length - 1] = { ...last, points: [...inkRef.current!] }
-        } else {
-          next.push({ kind: 'ink', page, points: [...inkRef.current!], color })
-        }
+        next[idx] = { ...prev[idx], kind: 'ink', page, points: [...inkRef.current!], color } as (typeof prev)[number]
         return next
       })
     }
@@ -90,6 +94,7 @@ export default function AnnotateTool() {
   const onUp = (e: React.MouseEvent) => {
     if (inkRef.current) {
       inkRef.current = null
+      inkShapeRef.current = null
       return
     }
     if (!dragRef.current) return
@@ -329,7 +334,10 @@ export default function AnnotateTool() {
                 {shapes.length > 0 && (
                   <button
                     className="flex items-center gap-1 hover:text-canvas"
-                    onClick={() => setShapes([])}
+                    onClick={() => {
+                      setShapes([])
+                      inkShapeRef.current = null
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Clear all
                   </button>

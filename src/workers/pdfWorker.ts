@@ -320,15 +320,23 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
       return await doc.save()
     }
     case 'crop': {
+      // box fractions are measured on the pdf.js preview, which shows the
+      // page's CropBox with Y down. Convert per page: the preview's visible
+      // area is the CropBox; pdf-lib's setCropBox takes PDF-space coords
+      // (Y up, origin at MediaBox lower-left).
       const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
       const set = new Set(task.pages)
       doc.getPages().forEach((p, i) => {
         if (!set.has(i + 1)) return
-        const { width, height } = p.getSize()
-        const x = task.box.x * width
-        const y = task.box.y * height
-        const w = task.box.w * width
-        const h = task.box.h * height
+        const { width, height } = p.getSize() // MediaBox size in pdf-lib
+        const crop = p.getCropBox() // { x, y, width, height } in PDF space
+        const vw = crop.width
+        const vh = crop.height
+        const x = crop.x + task.box.x * vw
+        const w = task.box.w * vw
+        const h = task.box.h * vh
+        // viewport Y is down from the crop top; PDF Y is up from media origin
+        const y = crop.y + (vh - task.box.y * vh) - h
         p.setCropBox(x, y, w, h)
         p.setMediaBox(x, y, w, h)
       })

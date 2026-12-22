@@ -4,13 +4,16 @@ import { Dropzone, FileChips, Button, ErrorNote, Field, inputCls } from '../comp
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { readBytes, loadPdfJs, renderPageToCanvas, PDFDocument, rgb } from '../lib/pdf'
 
+// script: 'latin' languages can use the searchable layer (WinAnsi encoding);
+// CJK and Arabic need fonts pdf-lib cannot embed here, so those languages
+// offer text output only.
 const LANGS = [
-  { code: 'eng', label: 'English' },
-  { code: 'msa', label: 'Malay' },
-  { code: 'ind', label: 'Indonesian' },
-  { code: 'chi_sim', label: 'Chinese (Simplified)' },
-  { code: 'jpn', label: 'Japanese' },
-  { code: 'ara', label: 'Arabic' },
+  { code: 'eng', label: 'English', script: 'latin' },
+  { code: 'msa', label: 'Malay', script: 'latin' },
+  { code: 'ind', label: 'Indonesian', script: 'latin' },
+  { code: 'chi_sim', label: 'Chinese (Simplified)', script: 'cjk' },
+  { code: 'jpn', label: 'Japanese', script: 'cjk' },
+  { code: 'ara', label: 'Arabic', script: 'rtl' },
 ]
 
 export default function OcrTool() {
@@ -18,6 +21,9 @@ export default function OcrTool() {
   const [lang, setLang] = useState('eng')
   const [dpi, setDpi] = useState(300)
   const [mode, setMode] = useState<'searchable' | 'text'>('searchable')
+  const langScript = LANGS.find((l) => l.code === lang)?.script ?? 'latin'
+  const searchableAvailable = langScript === 'latin'
+  const effectiveMode = searchableAvailable ? mode : 'text'
   const { running, progress, error, result, run, reset } = useToolRun()
 
   const doRun = () =>
@@ -47,7 +53,7 @@ export default function OcrTool() {
           const { data } = await worker.recognize(canvas, {}, { blocks: true })
           textParts.push(`--- Page ${i} ---\n${data.text.trim()}`)
 
-          if (mode === 'searchable') {
+          if (effectiveMode === 'searchable') {
             // Embed the page image, then place every recognized word as
             // invisible text at its own position so the text is selectable.
             const jpegBlob = await new Promise<Blob | null>((res) =>
@@ -66,6 +72,13 @@ export default function OcrTool() {
                 for (const line of para.lines) {
                   for (const word of line.words) {
                     if (!word.text.trim()) continue
+                    // Helvetica is WinAnsi-only; skip words it cannot encode
+                    // instead of writing garbage into the text layer.
+                    try {
+                      font.encodeText(word.text)
+                    } catch {
+                      continue
+                    }
                     const { x0, y0, x1, y1 } = word.bbox
                     const w = (x1 - x0) / scale
                     const h = (y1 - y0) / scale
@@ -90,13 +103,15 @@ export default function OcrTool() {
           }
         }
 
-        if (mode === 'text') {
+        if (effectiveMode === 'text') {
           const blob = new Blob([textParts.join('\n\n')], { type: 'text/plain;charset=utf-8' })
           return {
             filename: (file.name.replace(/\.pdf$/i, '') || 'ocr') + '.txt',
             bytes: null,
             blob,
-            note: `${textParts.join(' ').length.toLocaleString()} characters recognized.`,
+            note: searchableAvailable
+              ? `${textParts.join(' ').length.toLocaleString()} characters recognized.`
+              : `${textParts.join(' ').length.toLocaleString()} characters recognized. Text output only: this script needs a Unicode font the searchable layer cannot embed.`,
           }
         }
 
@@ -147,11 +162,23 @@ export default function OcrTool() {
                 </Field>
               </div>
               <Field label="Output">
-                <select className={inputCls} value={mode} onChange={(e) => setMode(e.target.value as 'searchable' | 'text')}>
-                  <option value="searchable">Searchable PDF (image + invisible text)</option>
+                <select
+                  className={inputCls}
+                  value={effectiveMode}
+                  onChange={(e) => setMode(e.target.value as 'searchable' | 'text')}
+                >
+                  <option value="searchable" disabled={!searchableAvailable}>
+                    Searchable PDF (image + invisible text)
+                  </option>
                   <option value="text">Plain text file</option>
                 </select>
               </Field>
+              {!searchableAvailable && (
+                <p className="rounded-xl border border-taupe bg-lifted p-3 text-sm text-clay">
+                  The searchable layer needs a Unicode font that cannot be embedded here, so this
+                  language outputs plain text only.
+                </p>
+              )}
               <p className="rounded-xl border border-taupe bg-lifted p-3 text-sm text-slate">
                 OCR runs entirely in your browser. The first run downloads the language data (about 10-25 MB),
                 which the browser caches afterwards. Expect roughly 5-20 seconds per page.

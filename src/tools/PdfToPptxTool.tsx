@@ -34,9 +34,12 @@ export default function PdfToPptxTool() {
       const H = landscape ? slideH : slideW
 
       if (layout === 'image' || layout === 'split') {
-        const cols = perSlide === 1 ? 1 : perSlide === 2 ? 2 : 2
-        const rows = perSlide === 1 ? 1 : perSlide === 2 ? 1 : 2
-        const cellW = (W - 0.6) / cols
+        // 'split' reserves a text column on the right; images share the rest.
+        const textColW = layout === 'split' ? W * 0.45 : 0
+        const imgAreaW = W - 0.6 - textColW
+        const cols = perSlide === 1 ? 1 : 2
+        const rows = perSlide === 1 ? 1 : 2
+        const cellW = imgAreaW / cols
         const cellH = (H - 0.6) / rows
 
         for (let start = 1; start <= pdf.numPages; start += perSlide) {
@@ -80,9 +83,9 @@ export default function PdfToPptxTool() {
               .slice(0, 900)
             if (text) {
               slide.addText(text, {
-                x: W * 0.52,
+                x: 0.3 + imgAreaW + 0.15,
                 y: 0.4,
-                w: W * 0.45,
+                w: textColW - 0.15,
                 h: H - 0.8,
                 fontSize: 11,
                 valign: 'top',

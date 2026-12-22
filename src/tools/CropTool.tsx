@@ -15,6 +15,10 @@ export default function CropTool() {
   const [preview, setPreview] = useState('')
   const { thumbs, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
+  // Selections are per-file: clear them whenever the input file changes.
+  useEffect(() => {
+    setSelected(new Set())
+  }, [file])
   const wrapRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ sx: number; sy: number } | null>(null)
 

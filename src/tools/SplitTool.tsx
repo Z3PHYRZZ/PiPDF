@@ -24,19 +24,15 @@ export default function SplitTool() {
       }
       return out
     }
-    const pages = parseRanges(ranges, numPages)
-    if (!pages.length) return []
+    // Each comma-separated range is its own output part. "1-2,3-4" must
+    // produce two parts, so ranges are parsed individually, not flattened
+    // and re-grouped by adjacency.
     const groups: number[][] = []
-    let cur: number[] = [pages[0]]
-    for (let i = 1; i < pages.length; i++) {
-      if (pages[i] === pages[i - 1] + 1) cur.push(pages[i])
-      else {
-        groups.push(cur)
-        cur = [pages[i]]
-      }
+    for (const part of ranges.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const pages = parseRanges(part, numPages)
+      if (pages.length) groups.push(pages)
     }
-    groups.push(cur)
-    return groups
+    return groups.filter((g) => g.length)
   }
 
   const doRun = () =>
@@ -50,13 +46,14 @@ export default function SplitTool() {
       if (parts.length === 1) {
         return { filename: 'split.pdf', bytes: parts[0] }
       }
-      await zipAndDownload(
+      const zipBlob = await zipAndDownload(
         parts.map((b, i) => ({ name: `part-${i + 1}.pdf`, data: b })),
         'split-parts.zip',
       )
       return {
         filename: 'split-parts.zip',
         bytes: null,
+        blob: zipBlob,
         note: `${parts.length} parts downloaded as a ZIP.`,
       }
     })

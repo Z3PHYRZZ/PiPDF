@@ -29,13 +29,14 @@ export default function PdfToImagesTool() {
       if (blobs.length === 1) {
         return { filename: `page-1.${ext}`, bytes: null, blob: blobs[0] }
       }
-      await zipAndDownload(
+      const zipBlob = await zipAndDownload(
         blobs.map((b, i) => ({ name: `page-${i + 1}.${ext}`, data: b })),
         'pdf-pages.zip',
       )
       return {
         filename: 'pdf-pages.zip',
         bytes: null,
+        blob: zipBlob,
         note: `${doc.numPages} pages rendered at ${formatBytes(blobs.reduce((s, b) => s + b.size, 0))} total.`,
       }
     })

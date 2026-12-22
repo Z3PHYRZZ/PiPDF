@@ -2,7 +2,15 @@ import type { WorkerTask, WorkerResponse } from '../workers/pdfWorker'
 
 let worker: Worker | null = null
 let seq = 0
-const pending = new Map<number, { resolve: (r: WorkerResponse) => void }>()
+const pending = new Map<number, { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void }>()
+
+function failAll(message: string) {
+  const jobs = [...pending.values()]
+  pending.clear()
+  for (const p of jobs) p.reject(new Error(message))
+  // The worker is dead or unresponsive; recreate it on the next run.
+  worker = null
+}
 
 function getWorker(): Worker {
   if (!worker) {
@@ -15,6 +23,12 @@ function getWorker(): Worker {
         p.resolve(resp as WorkerResponse)
       }
     }
+    worker.onerror = (e) => {
+      failAll(e.message || 'The PDF engine crashed. Try again.')
+    }
+    worker.onmessageerror = () => {
+      failAll('The PDF engine returned an unreadable message. Try again.')
+    }
   }
   return worker
 }
@@ -22,9 +36,15 @@ function getWorker(): Worker {
 export function runTask(task: WorkerTask, transfer: Transferable[] = []): Promise<WorkerResponse> {
   const id = ++seq
   const w = getWorker()
-  return new Promise<WorkerResponse>((resolve) => {
-    pending.set(id, { resolve })
-    w.postMessage({ id, task }, transfer)
+  return new Promise<WorkerResponse>((resolve, reject) => {
+    pending.set(id, { resolve, reject })
+    try {
+      w.postMessage({ id, task }, transfer)
+    } catch (e) {
+      pending.delete(id)
+      worker = null
+      reject(e instanceof Error ? e : new Error(String(e)))
+    }
   })
 }
 

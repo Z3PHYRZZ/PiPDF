@@ -9,11 +9,13 @@ import { readBytes } from '../lib/pdf'
 export default function ReorderPagesTool() {
   const [file, setFile] = useState<File | null>(null)
   const [order, setOrder] = useState<number[]>([])
-  const { thumbs, error: thumbError } = useThumbnails(file)
+  const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
 
-  // Sync order to thumbnails when they load.
-  const current = order.length === thumbs.length ? order : thumbs.map((t) => t.page)
+  // Sync order to thumbnails when they load. While loading, order derives
+  // from numPages so Save can never act on a partial page list.
+  const loaded = numPages > 0 && thumbs.length === numPages
+  const current = order.length === numPages ? order : Array.from({ length: numPages }, (_, i) => i + 1)
 
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir
@@ -77,7 +79,7 @@ export default function ReorderPagesTool() {
                 })}
               </div>
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running} disabled={!thumbs.length}>
+              <Button onClick={doRun} loading={running} disabled={!loaded}>
                 Save new order
               </Button>
             </>

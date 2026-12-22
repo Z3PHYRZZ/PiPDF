@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { useThumbnails, PageSelector } from '../components/PageSelector'
@@ -10,6 +10,10 @@ export default function RemovePagesTool() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const { thumbs, numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
+  // Selections are per-file: clear them whenever the input file changes.
+  useEffect(() => {
+    setSelected(new Set())
+  }, [file])
 
   const toggle = (p: number) =>
     setSelected((s) => {
