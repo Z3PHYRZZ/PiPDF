@@ -51,7 +51,7 @@ export default function RepairTool() {
           ) : (
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
-              <p className="rounded-xl border border-taupe bg-white p-3 text-sm text-slate">
+              <p className="rounded-xl border border-taupe bg-lifted p-3 text-sm text-slate">
                 Repair rewrites the file structure. It cannot recover content that is missing from the
                 file, and it cannot decrypt a password-protected PDF.
               </p>

@@ -141,7 +141,7 @@ export default function FillFormTool() {
               {!loadingFields && fields.length > 0 && (
                 <div className="space-y-3">
                   {fields.map((f) => (
-                    <div key={f.name} className="rounded-xl border border-taupe bg-white p-3">
+                    <div key={f.name} className="rounded-xl border border-taupe bg-lifted p-3">
                       <p className="mb-2 truncate text-xs font-medium uppercase tracking-wide text-slate">
                         {f.name}
                       </p>

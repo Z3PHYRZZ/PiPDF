@@ -210,7 +210,7 @@ export default function AnnotateTool() {
                 <Field label="Color">
                   <input
                     type="color"
-                    className="h-9 w-16 cursor-pointer rounded-lg border border-taupe bg-white"
+                    className="h-9 w-16 cursor-pointer rounded-lg border border-taupe bg-lifted"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
                   />

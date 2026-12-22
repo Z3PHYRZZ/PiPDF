@@ -45,7 +45,7 @@ export default function ReorderPagesTool() {
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
               {thumbError && <ErrorNote message={thumbError} />}
-              <div className="grid grid-cols-3 gap-3 rounded-xl border border-taupe bg-white p-3 sm:grid-cols-4 md:grid-cols-5">
+              <div className="grid grid-cols-3 gap-3 rounded-xl border border-taupe bg-lifted p-3 sm:grid-cols-4 md:grid-cols-5">
                 {current.map((p, i) => {
                   const t = byPage.get(p)
                   return (

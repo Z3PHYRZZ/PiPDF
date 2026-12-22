@@ -77,7 +77,7 @@ export default function ExtractImagesTool() {
           ) : (
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
-              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 Extract images

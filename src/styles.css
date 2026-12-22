@@ -32,6 +32,27 @@
   --radius-cta: 20px;
 }
 
+/* Dark theme: same 3-core + 1-accent system, warm charcoal surfaces.
+   Signal lightened one step for AA on dark; semantic colors get their own
+   variables so hardcoded hexes migrate off them. */
+.dark {
+  --color-canvas: #1b1a19;
+  --color-lifted: #232221;
+  --color-bone: #2a2928;
+  --color-ink: #f3f0ee;
+  --color-charcoal: #d6d3d0;
+  --color-slate: #a3a09d;
+  --color-taupe: #3d3b39;
+  --color-signal: #ff6b2b;
+  --color-arc: #f37338;
+  --color-link: #7ba3e8;
+  --color-clay: #e8915f;
+  --color-success: #4dab6e;
+}
+:root {
+  --color-clay: #9a3a0a;
+  --color-success: #1a7f37;
+}
 html,
 body,
 #root {

@@ -34,7 +34,7 @@ export function Dropzone({
         if (files.length) onFiles(multiple ? files : files.slice(0, 1))
       }}
       className={`flex flex-col items-center justify-center gap-3 rounded-stadium border-2 border-dashed p-10 text-center transition-colors cursor-pointer ${
-        over ? 'border-signal bg-white' : 'border-taupe bg-lifted hover:border-slate'
+        over ? 'border-signal bg-lifted' : 'border-taupe bg-lifted hover:border-slate'
       }`}
     >
       <UploadCloud className="h-10 w-10 text-signal" strokeWidth={1.5} aria-hidden="true" />
@@ -84,7 +84,7 @@ export function FileChips({
         {files.map((f, i) => (
           <li
             key={`${f.name}-${i}`}
-            className="flex items-center gap-2 rounded-pill border border-taupe bg-white py-1.5 pl-4 pr-1.5 text-sm"
+            className="flex items-center gap-2 rounded-pill border border-taupe bg-lifted py-1.5 pl-4 pr-1.5 text-sm"
           >
             <FileText className="h-4 w-4 shrink-0 text-signal" aria-hidden="true" />
             <span className="max-w-52 truncate">{f.name}</span>
@@ -124,8 +124,8 @@ export function Button({
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-cta px-6 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50'
   const styles = {
     primary: 'bg-ink text-canvas hover:bg-charcoal',
-    ghost: 'border-[1.5px] border-ink bg-white text-ink hover:bg-bone',
-    danger: 'bg-signal text-white hover:bg-[#b03c00]',
+    ghost: 'border-[1.5px] border-ink bg-lifted text-ink hover:bg-bone',
+    danger: 'bg-signal text-canvas hover:brightness-90',
   }[variant]
   return (
     <button className={`${base} ${styles} ${className}`} onClick={onClick} disabled={disabled || loading}>
@@ -147,7 +147,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputCls =
-  'w-full rounded-cta border border-taupe bg-white px-4 py-3 text-sm text-ink placeholder-slate focus:border-signal focus:outline-none'
+  'w-full rounded-cta border border-taupe bg-lifted px-4 py-3 text-sm text-ink placeholder-slate focus:border-signal focus:outline-none'
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={`${inputCls} ${props.className ?? ''}`} />
@@ -163,7 +163,7 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[]
 }) {
   return (
-    <div className="flex gap-1 rounded-pill border border-taupe bg-white p-1" role="group">
+    <div className="flex gap-1 rounded-pill border border-taupe bg-lifted p-1" role="group">
       {options.map((o) => (
         <button
           key={o.value}
@@ -184,7 +184,7 @@ export function ErrorNote({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="rounded-cta border border-signal/40 bg-white px-4 py-3 text-sm text-[#9a3a0a]"
+      className="rounded-cta border border-signal/40 bg-lifted px-4 py-3 text-sm text-clay"
     >
       {message}
     </div>

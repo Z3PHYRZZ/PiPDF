@@ -13,8 +13,8 @@ const STRATEGY_LABEL: Record<PageStrategy, string> = {
 }
 
 const STRATEGY_COLOR: Record<PageStrategy, string> = {
-  object: 'text-[#1a7f37] border-[#1a7f37]/40',
-  ocr: 'text-[#9a3a0a] border-signal/40',
+  object: 'text-success border-success/40',
+  ocr: 'text-clay border-signal/40',
   visual: 'text-link border-link/40',
 }
 
@@ -102,14 +102,14 @@ export default function PdfToDocxTool() {
         <div className="space-y-5">
           <FileChips files={[file]} onClear={() => { setFile(null); reset() }} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex items-start gap-2 rounded-xl border border-taupe bg-white p-3 text-sm text-charcoal">
+            <label className="flex items-start gap-2 rounded-xl border border-taupe bg-lifted p-3 text-sm text-charcoal">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-signal" checked={ocr} onChange={(e) => setOcr(e.target.checked)} />
               <span>
                 <strong className="text-charcoal">OCR scanned pages</strong>
                 <span className="block text-slate">Recognise text inside images. Slower, only runs on pages with no text layer.</span>
               </span>
             </label>
-            <label className="flex items-start gap-2 rounded-xl border border-taupe bg-white p-3 text-sm text-charcoal">
+            <label className="flex items-start gap-2 rounded-xl border border-taupe bg-lifted p-3 text-sm text-charcoal">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-signal" checked={pageBreak} onChange={(e) => setPageBreak(e.target.checked)} />
               <span>
                 <strong className="text-charcoal">One Word page per PDF page</strong>
@@ -121,7 +121,7 @@ export default function PdfToDocxTool() {
             Each page is analysed on its own. Text pages become editable Word content (formatting, tables, images preserved).
             Scanned pages get OCR text over the page image. Nothing is uploaded: files stay in your browser.
           </p>
-          {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+          {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
           {error && <ErrorNote message={error} />}
           <Button onClick={doRun} loading={running}>
             <FileText className="h-4 w-4" /> Convert &amp; preview
@@ -130,7 +130,7 @@ export default function PdfToDocxTool() {
       ) : (
         <div className="space-y-5">
           {/* Summary bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-taupe bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-taupe bg-lifted p-4">
             <div className="min-w-0">
               <p className="font-semibold text-ink">{file.name.replace(/\.pdf$/i, '')}.docx</p>
               <p className="text-sm text-slate">
@@ -149,7 +149,7 @@ export default function PdfToDocxTool() {
           </div>
 
           {result.notes.length > 0 && (
-            <div className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
+            <div className="rounded-cta border border-signal/30 bg-lifted px-4 py-3 text-sm text-clay">
               {result.notes.map((n) => (
                 <p key={n}>{n}</p>
               ))}
@@ -175,7 +175,7 @@ export default function PdfToDocxTool() {
 
           {/* Why this page uses its strategy + manual override */}
           {current && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-taupe bg-white px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-taupe bg-lifted px-4 py-3 text-sm">
               <span className="text-charcoal">
                 <strong className="text-ink">Page {current.page}:</strong> {current.reason}
                 {current.images > 0 ? ` · ${current.images} image${current.images > 1 ? 's' : ''}` : ''}
@@ -220,7 +220,7 @@ export default function PdfToDocxTool() {
                     />
                   ) : (
                     <div
-                      className="origin-top-left rounded-lg border border-taupe bg-white [zoom:0.92]"
+                      className="origin-top-left rounded-lg border border-taupe bg-lifted [zoom:0.92]"
                       style={{ width: `${current.width}pt`, height: `${current.height}pt` }}
                       dangerouslySetInnerHTML={{ __html: current.html }}
                     />
@@ -235,7 +235,7 @@ export default function PdfToDocxTool() {
               Strategy overrides apply on the next run. Click Convert &amp; preview again to regenerate with overrides.
             </p>
           )}
-          {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+          {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
           {error && <ErrorNote message={error} />}
           {overrides && Object.keys(overrides).length > 0 && (
             <Button onClick={doRun} loading={running}>

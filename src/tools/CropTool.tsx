@@ -112,7 +112,7 @@ export default function CropTool() {
                   >
                     <img src={preview} alt="Page 1 preview" className="block w-full" />
                     <div
-                      className="pointer-events-none absolute border-2 border-signal bg-white"
+                      className="pointer-events-none absolute border-2 border-signal bg-lifted"
                       style={{
                         left: `${box.x * 100}%`,
                         top: `${box.y * 100}%`,

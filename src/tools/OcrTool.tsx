@@ -152,11 +152,11 @@ export default function OcrTool() {
                   <option value="text">Plain text file</option>
                 </select>
               </Field>
-              <p className="rounded-xl border border-taupe bg-white p-3 text-sm text-slate">
+              <p className="rounded-xl border border-taupe bg-lifted p-3 text-sm text-slate">
                 OCR runs entirely in your browser. The first run downloads the language data (about 10-25 MB),
                 which the browser caches afterwards. Expect roughly 5-20 seconds per page.
               </p>
-              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <ScanText className="h-4 w-4" /> Run OCR

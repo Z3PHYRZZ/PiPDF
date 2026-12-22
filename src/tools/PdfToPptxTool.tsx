@@ -187,7 +187,7 @@ export default function PdfToPptxTool() {
                   />
                 </Field>
               )}
-              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <Presentation className="h-4 w-4" /> Convert to PowerPoint

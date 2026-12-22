@@ -75,7 +75,7 @@ export function PageSelector({
           </button>
         )}
       </div>
-      <div className="grid max-h-[26rem] grid-cols-3 gap-3 overflow-y-auto rounded-stadium border border-taupe bg-white p-3 sm:grid-cols-4 md:grid-cols-5">
+      <div className="grid max-h-[26rem] grid-cols-3 gap-3 overflow-y-auto rounded-stadium border border-taupe bg-lifted p-3 sm:grid-cols-4 md:grid-cols-5">
         {thumbs.map((t) => {
           const on = selected.has(t.page)
           return (

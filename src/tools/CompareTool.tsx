@@ -153,7 +153,7 @@ export default function CompareTool() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium">{summary}</p>
-              <div className="flex gap-1 rounded-lg border border-taupe bg-white p-1 text-xs">
+              <div className="flex gap-1 rounded-lg border border-taupe bg-lifted p-1 text-xs">
                 {(['changes', 'all'] as const).map((f) => (
                   <button
                     key={f}
@@ -165,16 +165,16 @@ export default function CompareTool() {
                 ))}
               </div>
             </div>
-            <div className="max-h-[32rem] overflow-auto rounded-xl border border-taupe bg-white p-3 font-mono text-xs">
+            <div className="max-h-[32rem] overflow-auto rounded-xl border border-taupe bg-lifted p-3 font-mono text-xs">
               {shown.length === 0 && <p className="text-slate">No differences.</p>}
               {shown.map((l, i) => (
                 <div
                   key={i}
                   className={
                     l.kind === 'add'
-                      ? 'bg-[#1a7f37]/10 text-[#1a7f37]'
+                      ? 'bg-success/10 text-success'
                       : l.kind === 'del'
-                        ? 'bg-signal/10 text-[#9a3a0a] line-through decoration-signal/50'
+                        ? 'bg-signal/10 text-clay line-through decoration-signal/50'
                         : 'text-slate'
                   }
                 >

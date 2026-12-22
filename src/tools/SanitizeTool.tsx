@@ -61,7 +61,7 @@ export default function SanitizeTool() {
                   <label
                     key={o.key}
                     className={`flex items-start gap-3 rounded-xl border p-3 transition ${
-                      selected.has(o.key) ? 'border-signal/60 bg-bone' : 'border-taupe bg-white'
+                      selected.has(o.key) ? 'border-signal/60 bg-bone' : 'border-taupe bg-lifted'
                     } ${!o.supported ? 'opacity-50' : ''}`}
                   >
                     <input
@@ -81,7 +81,7 @@ export default function SanitizeTool() {
                   </label>
                 ))}
               </div>
-              <p className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
+              <p className="rounded-cta border border-signal/30 bg-lifted px-4 py-3 text-sm text-clay">
                 Sanitizing keeps the visible content. Link annotations are kept because removing them safely
                 needs per-annotation parsing. Re-save the file after any redaction.
               </p>

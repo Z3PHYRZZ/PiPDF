@@ -158,7 +158,7 @@ export default function SignTool() {
                     ref={padRef}
                     width={600}
                     height={180}
-                    className="w-full max-w-lg touch-none rounded-xl border border-taupe bg-white"
+                    className="w-full max-w-lg touch-none rounded-xl border border-taupe bg-lifted"
                     onPointerDown={padStart}
                     onPointerMove={padMove}
                     onPointerUp={padEnd}
@@ -224,7 +224,7 @@ export default function SignTool() {
                     <img src={preview} alt={`Page ${page}`} className="block w-full" draggable={false} />
                     {placement && placement.page === page && (
                       <div
-                        className="pointer-events-none absolute rounded border-2 border-dashed border-signal bg-white"
+                        className="pointer-events-none absolute rounded border-2 border-dashed border-signal bg-lifted"
                         style={{
                           left: `${placement.x * 100}%`,
                           top: `${placement.y * 100}%`,

@@ -40,8 +40,8 @@ export default function RedactTool() {
         <>
           <ResultCard result={result} onReset={reset} />
           {report && (
-            <div className="rounded-2xl border border-taupe bg-white p-4 text-sm">
-              <p className="mb-2 font-semibold text-[#1a7f37]">Verification report</p>
+            <div className="rounded-2xl border border-taupe bg-lifted p-4 text-sm">
+              <p className="mb-2 font-semibold text-success">Verification report</p>
               <ul className="space-y-1 text-charcoal">
                 {Object.entries(report.found).map(([term, count]) => (
                   <li key={term}>
@@ -50,7 +50,7 @@ export default function RedactTool() {
                 ))}
                 <li>Pages modified: {report.pagesTouched}</li>
                 <li>Text still present: {report.keptChars.toLocaleString()} characters</li>
-                <li className="text-[#1a7f37]">Re-extracted text contains none of the redacted terms.</li>
+                <li className="text-success">Re-extracted text contains none of the redacted terms.</li>
               </ul>
             </div>
           )}
@@ -80,7 +80,7 @@ export default function RedactTool() {
                 Draw a black box where content was removed
               </label>
 
-              <div className="rounded-cta border border-signal/30 bg-white px-4 py-3 text-sm text-[#9a3a0a]">
+              <div className="rounded-cta border border-signal/30 bg-lifted px-4 py-3 text-sm text-clay">
                 <p className="mb-1 font-semibold">This is a real redaction, not a cover-up.</p>
                 <p>
                   The characters are deleted from the PDF content stream, so copy/paste and text extraction
@@ -93,7 +93,7 @@ export default function RedactTool() {
                 </p>
               </div>
 
-              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <ShieldAlert className="h-4 w-4" /> Redact and verify

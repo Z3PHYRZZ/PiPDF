@@ -63,7 +63,7 @@ export default function PdfToMarkdownTool() {
                 <code className="text-charcoal">###</code>, and short unpunctuated lines become{' '}
                 <code className="text-charcoal">####</code>. Scans need OCR first.
               </p>
-              {progress && <p className="animate-pulse-soft text-sm text-[#9a3a0a]">{progress}</p>}
+              {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
               <Button onClick={doRun} loading={running}>
                 <FileCode2 className="h-4 w-4" /> Convert to Markdown
