@@ -56,16 +56,26 @@ export default function ScanTool() {
   const startCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1920 } },
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
       })
       streamRef.current = stream
       setStreaming(true)
       if (videoRef.current) {
         videoRef.current.srcObject = stream
-        await videoRef.current.play()
+        try {
+          await videoRef.current.play()
+        } catch (e) {
+          const pe2 = e instanceof Error ? e : new Error(String(e))
+          setError(`Camera stream could not play: ${pe2.message}`)
+          stopCamera()
+          return
+        }
       }
     } catch (e) {
-      setError(`Camera unavailable: ${(e as Error).message}`)
+      const err = e instanceof Error ? e : new Error(String(e))
+      setError(err.name === 'NotAllowedError'
+        ? 'Camera access blocked. Allow camera access in this page, then click Open camera again.'
+        : `Camera unavailable: ${err.message}`)
     }
   }
 
@@ -74,6 +84,8 @@ export default function ScanTool() {
     streamRef.current = null
     setStreaming(false)
   }
+
+  const hasCameraSupport = typeof MediaStream === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function'
 
   const capture = () => {
     const video = videoRef.current
@@ -149,9 +161,15 @@ export default function ScanTool() {
                 </Button>
               </>
             ) : (
-              <Button onClick={startCamera}>
-                <Camera className="h-4 w-4" /> Open camera
-              </Button>
+              {hasCameraSupport ? (
+                <Button onClick={startCamera}>
+                  <Camera className="h-4 w-4" /> Open camera
+                </Button>
+              ) : (
+                <Button variant="ghost" disabled>
+                  <Camera className="h-4 w-4" /> Camera (unsupported)
+                </Button>
+              )}
             )}
           </div>
 
