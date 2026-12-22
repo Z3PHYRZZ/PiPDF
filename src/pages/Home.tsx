@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, ShieldCheck, Zap, WifiOff, ArrowRight } from 'lucide-react'
+import { Search, ShieldCheck, Zap, Banknote, ArrowRight } from 'lucide-react'
 import { tools, categories, type ToolCategory } from '../tools/registry'
 import { Dropzone } from '../components/ui'
 import { ToolIcon } from '../components/ToolIcon'
@@ -39,7 +39,7 @@ export function Home() {
           {[
             { icon: ShieldCheck, title: 'Private', text: 'No server, no upload, no file retention.' },
             { icon: Zap, title: 'Fast', text: 'Work happens on your own CPU. No queue, no wait.' },
-            { icon: WifiOff, title: 'Free', text: 'No account, no watermark, no paywall.' },
+            { icon: Banknote, title: 'Free', text: 'No account, no watermark, no paywall.' },
           ].map((f) => (
             <div key={f.title} className="flex items-start gap-3 rounded-stadium bg-lifted px-5 py-4">
               <f.icon className="mt-0.5 h-5 w-5 shrink-0 text-signal" aria-hidden="true" />
