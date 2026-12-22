@@ -3,21 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Search, ShieldCheck, Zap, WifiOff, ArrowRight } from 'lucide-react'
 import { tools, categories, type ToolCategory } from '../tools/registry'
 import { Dropzone } from '../components/ui'
-
-/* Two-letter monogram per tool: initials of the non-PDF words, first-word
-   letters when the name is PDF-only. Collisions extend the first word until
-   unique (Reorder Pages -> Reo, Repair PDF -> Rep). */
-const MONOGRAM_OVERRIDES: Record<string, string> = {
-  'Reorder Pages': 'Reo',
-  'Repair PDF': 'Rep',
-}
-function toolMonogram(name: string): string {
-  if (MONOGRAM_OVERRIDES[name]) return MONOGRAM_OVERRIDES[name]
-  const words = name.split(' ').filter((w) => w.toUpperCase() !== 'PDF')
-  const ws = words.length ? words : name.split(' ')
-  const raw = ws.length >= 2 ? ws[0][0] + ws[1][0] : ws[0].slice(0, 2)
-  return raw[0].toUpperCase() + raw.slice(1).toLowerCase()
-}
+import { ToolIcon } from '../components/ToolIcon'
 
 export function Home() {
   const [filter, setFilter] = useState<'All' | ToolCategory>('All')
@@ -125,14 +111,7 @@ export function Home() {
                             core ? 'h-12 w-12' : 'h-11 w-11'
                           }`}
                         >
-                          <span
-                            className={`font-bold tracking-[-0.04em] text-ink ${
-                              core ? 'text-lg' : 'text-base'
-                            }`}
-                            aria-hidden="true"
-                          >
-                            {toolMonogram(t.name)}
-                          </span>
+                          <ToolIcon name={t.id} className={core ? 'h-6 w-6' : 'h-5 w-5'} />
                         </span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-1 font-semibold">
