@@ -9,8 +9,9 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full flex-col bg-canvas">
       <Header />
-      <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 sm:pt-28 lg:px-8">{children}</main>
+      <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 sm:pt-28 lg:px-8 safe-area-pb">{children}</main>
       <Footer />
+<SafeArea />
     </div>
   )
 }
@@ -31,7 +32,7 @@ function ThemeToggle() {
 /* Floating white pill nav, docked below the viewport top (DESIGN.md §4). */
 function Header() {
   return (
-    <header className="sticky top-4 z-20 px-4 sm:top-6 sm:px-6 lg:px-8">
+    <header className="sticky top-4 z-20 px-4 sm:top-6 sm:px-6 lg:px-8 safe-area-pt">
       <div className="mx-auto flex max-w-5xl items-center justify-between rounded-pill border border-taupe/60 bg-lifted py-2 pl-5 pr-2 shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
         <Wordmark />
         <div className="flex items-center gap-1 sm:gap-3">
@@ -55,10 +56,23 @@ function Header() {
 
 /* Ink footer with conversational headline (DESIGN.md §4); links grouped by
    the real categories the app has, nothing more. */
+function SafeArea() {
+  return (
+    <style>{`
+      .safe-area-pt {
+        padding-top: max(0.5rem, env(safe-area-inset-top));
+      }
+      .safe-area-pb {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      }
+    `}</style>
+  )
+}
+
 function Footer() {
   return (
-    <footer className="bg-[#141413] px-4 pb-10 pt-14 text-[#f3f0ee] sm:px-6 lg:px-8 dark:bg-[#111110]">
-      <div className="mx-auto max-w-6xl">
+    <footer className="bg-[#141413] px-4 pb-10 pt-14 text-[#f3f0ee] sm:px-6 lg:px-8 dark:bg-[#111110] safe-area-pb">
+      <div className="mx-auto max-w-6xl w-full">
         <h2 className="max-w-3xl text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
           Every PDF tool. Not one file leaves your browser.
         </h2>

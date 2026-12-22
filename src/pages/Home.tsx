@@ -15,7 +15,7 @@ export function Home() {
     return catOk && qOk
   })
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-14">
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 space-y-14">
       <section className="pt-6 text-center sm:pt-10">
         <h1 className="mx-auto max-w-3xl text-4xl font-medium leading-[1.05] tracking-[-0.02em] sm:text-6xl">
           Every PDF tool you need, <span className="text-signal">right here</span>
