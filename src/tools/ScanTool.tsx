@@ -47,20 +47,43 @@ export default function ScanTool() {
   const cancelledRef = useRef(false)
   const { running, error, result, run, reset, setError } = useToolRun()
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    cancelledRef.current = false
+    return () => {
       cancelledRef.current = true
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
-    },
-    [],
-  )
+    }
+  }, [])
+
+  // Attach the live stream to the <video> once it mounts. React renders
+  // the video element after `streaming` flips; this effect owns the
+  // attachment so the preview is never blank.
+  useEffect(() => {
+    const v = videoRef.current
+    const stream = streamRef.current
+    if (!streaming || !v || !stream) return
+    if (v.srcObject !== stream) v.srcObject = stream
+    v.play().catch(() => {
+      /* autoplay rejected; the user gesture already granted permission, so
+         the stream is still live and a second tap on Capture will retry. */
+    })
+  }, [streaming])
 
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-      })
+      // getUserMedia can hang indefinitely (headless contexts, blocked
+      // permissions UI, or a device with no camera). Bound the wait so the
+      // button always responds with a message instead of silently doing
+      // nothing.
+      const stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Camera request timed out. No device answered within 8 seconds.')), 8000),
+        ),
+      ])
       if (cancelledRef.current) {
         // User navigated away while permission was pending: drop the stream.
         stream.getTracks().forEach((t) => t.stop())
@@ -87,6 +110,10 @@ export default function ScanTool() {
   const capture = () => {
     const video = videoRef.current
     if (!video) return
+    if (!video.videoWidth) {
+      setError('Camera is still starting. Wait a moment and try again.')
+      return
+    }
     const canvas = document.createElement('canvas')
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
@@ -172,6 +199,8 @@ export default function ScanTool() {
             )}
           </div>
 
+          {error && <ErrorNote message={error} />}
+
           {streaming && (
             <div className="mx-auto max-w-md overflow-hidden rounded-xl border border-taupe bg-black">
               <video ref={videoRef} className="block w-full" playsInline muted />
@@ -232,7 +261,6 @@ export default function ScanTool() {
             </div>
           )}
 
-          {error && <ErrorNote message={error} />}
           <Button onClick={doRun} loading={running} disabled={!shots.length}>
             <Download className="h-4 w-4" /> Build PDF ({shots.length || 0} pages)
           </Button>
