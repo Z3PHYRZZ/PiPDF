@@ -12,7 +12,7 @@ export default function OfficeToPdfTool() {
 
   const doRun = () =>
     run(async (setProgress) => {
-      if (!files.length) throw new Error('Choose at least one Word, Excel or PowerPoint file.')
+      if (!files.length) throw new Error('Choose at least one Word, Excel, PowerPoint, RTF or OpenDocument file.')
       // Per-file conversion (H7): one corrupt file must not discard the
       // files that already converted. Successes are offered; failures are
       // named in the result note.
@@ -82,7 +82,7 @@ export default function OfficeToPdfTool() {
   return (
     <ToolLayout
       title="Office to PDF"
-      description="Turn Word, Excel and PowerPoint files into PDF — several at once, all in your browser."
+      description="Turn Word, Excel, PowerPoint, RTF and OpenDocument files into PDF — several at once, all in your browser."
     >
       {result ? (
         <ResultCard result={result} onReset={reset} />
@@ -92,7 +92,7 @@ export default function OfficeToPdfTool() {
             accept={OFFICE_ACCEPT}
             multiple
             onFiles={(f) => setFiles((prev) => [...prev, ...f])}
-            hint="Word, PowerPoint or Excel (incl. .docm/.pptm/.xlsm) — drop several to batch them"
+            hint="Word, PowerPoint, Excel, RTF or OpenDocument (.docx/.pptx/.xlsx/.rtf/.odt/.odp, plus legacy .ppt/.ptt) — drop several to batch them"
           />
           <FileChips
             files={files}

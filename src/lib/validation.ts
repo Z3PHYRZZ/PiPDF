@@ -12,8 +12,14 @@ export const MAX_PAGES = 5000
 
 export type FileKind = 'pdf' | 'image' | 'office' | 'legacy-office' | 'text' | 'unknown'
 
-const OFFICE_EXTS = ['docx', 'pptx', 'xlsx']
-const LEGACY_OFFICE_EXTS = ['doc', 'ppt', 'xls']
+const OFFICE_EXTS = [
+  'docx', 'docm', 'dotx', 'dotm',
+  'pptx', 'pptm', 'potx', 'potm', 'ppsx', 'ppsm',
+  'xlsx', 'xlsm', 'xltx', 'xltm', 'xlsb',
+  'rtf', 'odt', 'odp',
+]
+/** Binary Word/Excel: text is not recoverable here, so these stay rejected. */
+const LEGACY_OFFICE_EXTS = ['doc', 'xls']
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'avif']
 
 export function fileExtension(name: string): string {
@@ -27,6 +33,9 @@ export function classifyFile(file: { name: string; type: string }): FileKind {
   const ext = fileExtension(file.name)
   if (ext === 'pdf') return 'pdf'
   if (OFFICE_EXTS.includes(ext)) return 'office'
+  // .ppt/.ptt convert through the legacy text reader; .doc/.xls stay
+  // rejected because binary Word/Excel text is not recoverable here.
+  if (ext === 'ppt' || ext === 'ptt') return 'office'
   if (LEGACY_OFFICE_EXTS.includes(ext)) return 'legacy-office'
   if (IMAGE_EXTS.includes(ext)) return 'image'
   if (['md', 'markdown', 'txt'].includes(ext)) return 'text'
@@ -54,6 +63,10 @@ export function sniffKind(head: Uint8Array): FileKind | null {
   if (ascii(head, 0, 4) === 'GIF8') return 'image'
   if (ascii(head, 0, 2) === 'BM') return 'image' // BMP
   if (startsWith(head, [0x50, 0x4b, 0x03, 0x04])) return 'office' // ZIP-based OOXML
+  // OLE2 compound file: a legacy .ppt (or .doc/.xls, distinguished by
+  // extension before this point).
+  if (startsWith(head, [0xd0, 0xcf, 0x11, 0xe0])) return 'office'
+  if (ascii(head, 0, 5) === '{\\rtf') return 'office'
   const text = ascii(head, 0, Math.min(head.length, 512)).trimStart().toLowerCase()
   if (text.startsWith('<svg') || (text.startsWith('<?xml') && text.includes('<svg'))) return 'image'
   return null
@@ -81,6 +94,18 @@ const OFFICE_MAIN_PARTS: Record<OfficeSubtype, string> = {
   docx: 'word/document.xml',
   pptx: 'ppt/presentation.xml',
   xlsx: 'xl/workbook.xml',
+}
+/** Extensions that must be a real OOXML package, not any ZIP. */
+const OOXML_EXTS = [
+  'docx', 'docm', 'dotx', 'dotm',
+  'pptx', 'pptm', 'potx', 'potm', 'ppsx', 'ppsm',
+  'xlsx', 'xlsm', 'xltx', 'xltm', 'xlsb',
+]
+
+/** An OpenDocument package: content.xml at the root plus an ODF mimetype. */
+async function hasOdfContent(file: File): Promise<boolean> {
+  const names = await zipEntryNames(file).catch(() => null)
+  return !!names && names.includes('content.xml') && names.includes('mimetype')
 }
 
 /** Entry names from a ZIP central directory. Names are stored uncompressed
@@ -215,7 +240,9 @@ export async function validateFiles(files: File[], accept: string): Promise<Vali
     }
     const kind = classifyFile(file)
     if (kind === 'legacy-office') {
-      reject(`${file.name} is a legacy Office file (.${fileExtension(file.name)}). Save it as .docx, .pptx or .xlsx first.`)
+      reject(
+        `${file.name} is a legacy Office file (.${fileExtension(file.name)}). Save it as .docx/.pptx/.xlsx or .rtf first.`,
+      )
       continue
     }
     if (!spec.kinds.has(kind)) {
@@ -254,7 +281,8 @@ export async function validateFiles(files: File[], accept: string): Promise<Vali
     }
     // Deep OOXML subtype: extension and PK magic cannot tell a renamed
     // PPTX-as-DOCX from a real DOCX; the main part inside the ZIP can.
-    if (kind === 'office' && OFFICE_EXTS.includes(ext)) {
+    // ODF packages carry content.xml instead of an OOXML main part.
+    if (kind === 'office' && OOXML_EXTS.includes(ext)) {
       const actual = await officeSubtype(file)
       if (actual && actual !== ext) {
         reject(
@@ -263,8 +291,11 @@ export async function validateFiles(files: File[], accept: string): Promise<Vali
         continue
       }
       if (!actual) {
-        reject(`${file.name} does not contain a Word, Excel or PowerPoint document inside — it may be a plain ZIP renamed to .${ext}, or damaged.`)
-        continue
+        const odf = await hasOdfContent(file)
+        if (!odf) {
+          reject(`${file.name} does not contain a Word, Excel or PowerPoint document inside — it may be a plain ZIP renamed to .${ext}, or damaged.`)
+          continue
+        }
       }
     }
     valid.push(file)

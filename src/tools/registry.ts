@@ -181,7 +181,7 @@ export const tools: ToolMeta[] = [
   {
     id: 'office-to-pdf',
     name: 'Office to PDF',
-    description: 'Convert Word, Excel and PowerPoint files to PDF, several at once.',
+    description: 'Convert Word, Excel, PowerPoint, RTF and OpenDocument files to PDF, several at once.',
     category: 'Convert',
     accepts: ['office'],
     component: () => import('./OfficeToPdfTool'),

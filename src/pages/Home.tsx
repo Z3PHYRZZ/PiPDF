@@ -35,7 +35,7 @@ export function Home() {
         </p>
         <div className="mx-auto mt-8 max-w-2xl">
           <Dropzone
-            accept="application/pdf,image/*,.docx,.pptx,.xlsx"
+            accept="application/pdf,image/*,.docx,.pptx,.xlsx,.rtf,.odt,.odp,.ppt,.ptt"
             multiple
             hint="Drop a PDF, image or Office file to see the tools that fit it"
             onFiles={(files) => {
@@ -50,7 +50,7 @@ export function Home() {
               } else {
                 setChoice(null)
                 setDropError(
-                  `No tool here can use ${route.files.map((f) => f.name).join(', ')}. Drop a PDF, an image, or a .docx/.pptx/.xlsx file.`,
+                  `No tool here can use ${route.files.map((f) => f.name).join(', ')}. Drop a PDF, an image, or a Word/PowerPoint/Excel/RTF/OpenDocument file.`,
                 )
               }
             }}

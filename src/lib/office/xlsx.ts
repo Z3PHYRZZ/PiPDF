@@ -15,6 +15,7 @@ import {
   drawImageBox,
   drawLine,
   embedImageBytes,
+  fontForStyle,
   hexColor,
   imageFormatName,
   linesHeight,
@@ -2070,14 +2071,7 @@ function renderSheet(
   }
   const spanOf = (r: number, c: number) => mergeByTopLeft.get(`${r}:${c}`)
 
-  const fontForCell = (xf: Xf) =>
-    xf.mono ? fonts.mono
-    : xf.serif
-      ? xf.bold && xf.italic ? fonts.serifBoldItalic : xf.bold ? fonts.serifBold : xf.italic ? fonts.serifItalic : fonts.serif
-      : xf.bold && xf.italic ? fonts.boldItalic
-      : xf.bold ? fonts.bold
-      : xf.italic ? fonts.italic
-      : fonts.regular
+  const fontForCell = (xf: Xf) => fontForStyle(fonts, xf)
   const cellFontSize = (xf: Xf) => Math.max(6, Math.min(28, xf.fontSize ?? CELL_FONT + 2)) * 0.82
 
   // Column widths: explicit widths win; the rest are estimated from

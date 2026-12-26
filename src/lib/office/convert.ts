@@ -1,14 +1,22 @@
 import { PDFDocument } from '../pdf'
 import { docxToPdf } from './docx'
+import { looseToPdf, readLegacyPpt, readOdf, readRtf, type LooseKind } from './loose'
 import { openOoxml, sniffOfficeKind } from './ooxml'
 import { pptxToPdf } from './pptx'
 import { setOutline } from './render'
 import { xlsxToPdf } from './xlsx'
 
-export type OfficeKind = 'docx' | 'pptx' | 'xlsx'
+export type OfficeKind = 'docx' | 'pptx' | 'xlsx' | LooseKind
 
 export const OFFICE_ACCEPT =
-  '.docx,.docm,.dotx,.pptx,.pptm,.potx,.ppsx,.xlsx,.xlsm,.xltx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  '.docx,.docm,.dotx,.dotm,.pptx,.pptm,.potx,.potm,.ppsx,.ppsm,.xlsx,.xlsm,.xltx,.xltm,' +
+  '.rtf,.odt,.odp,.ppt,.ptt,' +
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document,' +
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation,' +
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,' +
+  'application/rtf,.text/rtf,application/vnd.oasis.opendocument.text,' +
+  'application/vnd.oasis.opendocument.presentation,application/msword,' +
+  'application/vnd.ms-powerpoint'
 
 /** Per-file guardrail: Office files beyond this are refused with a
  *  clear message instead of exhausting the tab's memory. */
@@ -30,6 +38,14 @@ const EXTENSION_KINDS: Record<string, OfficeKind> = {
   xltx: 'xlsx',
   xltm: 'xlsx',
   xlsb: 'xlsx',
+  // Flattened through the loose readers: text, headings and pictures
+  // survive; Office's layout engine is still not reproduced.
+  rtf: 'rtf',
+  odt: 'odt',
+  odp: 'odp',
+  // .ptt is what people type for a template deck; treat it as .ppt.
+  ppt: 'ppt',
+  ptt: 'ppt',
 }
 
 export function officeKind(fileName: string): OfficeKind | null {
@@ -48,6 +64,12 @@ export async function sniffOffice(bytes: Uint8Array, fileName?: string): Promise
     const zip = await openOoxml(bytes)
     const sniffed = await sniffOfficeKind(zip)
     if (sniffed) return sniffed
+    // ODF packages are ZIPs too, but carry content.xml + mimetype.
+    if (zip.file('content.xml')) {
+      const mime = await zip.file('mimetype')?.async('string')
+      if (mime?.includes('opendocument.presentation')) return 'odp'
+      if (mime?.includes('opendocument.text') || mime?.includes('opendocument.spreadsheet')) return 'odt'
+    }
   } catch {
     // Not a zip at all: fall through to the extension so the converter
     // produces its usual clear error.
@@ -64,7 +86,25 @@ export async function convertOffice(
   }
   if (kind === 'docx') return await docxToPdf(bytes)
   if (kind === 'pptx') return await pptxToPdf(bytes)
-  return await xlsxToPdf(bytes)
+  if (kind === 'xlsx') return await xlsxToPdf(bytes)
+  if (kind === 'rtf') return await looseToPdf(readRtf(bytes), {})
+  if (kind === 'odt' || kind === 'odp') {
+    return await looseToPdf(await readOdf(bytes), { slideMode: kind === 'odp' })
+  }
+  return await looseToPdf(
+    readLegacyPpt(bytes).flatMap((slide, i) => [
+      ...(i ? [{ kind: 'pageBreak' as const }] : []),
+      ...slide
+        .join('\n')
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => ({
+          kind: 'para' as const,
+          runs: [{ text: line.trim(), size: line === slide[0] ? 22 : 14, bold: line === slide[0] }],
+        })),
+    ]),
+    { slideMode: true },
+  )
 }
 
 /** Sniff-then-convert: the entry point the tool uses. */
@@ -74,7 +114,9 @@ export async function convertOfficeBytes(
 ): Promise<{ bytes: Uint8Array; pages: number; excludedHidden: number; warnings: string[]; kind: OfficeKind }> {
   const kind = await sniffOffice(bytes, fileName)
   if (!kind) {
-    throw new Error('only Word (.docx/.docm), PowerPoint (.pptx/.pptm) and Excel (.xlsx/.xlsm) files are supported.')
+    throw new Error(
+      'only Word (.docx/.docm/.dotx/.rtf/.odt), PowerPoint (.pptx/.pptm/.ppt/.odp) and Excel (.xlsx/.xlsm) files are supported.',
+    )
   }
   return { ...(await convertOffice(kind, bytes)), kind }
 }

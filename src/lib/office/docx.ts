@@ -24,6 +24,7 @@ import {
   drawLines,
   embedImageBytes,
   fitContain,
+  fontForStyle,
   hexColor,
   imageFormatName,
   lineHeight,
@@ -1363,10 +1364,7 @@ export async function docxToPdf(
     return { pPr, styleId, para, run, heading }
   }
 
-  const fontApprox = (run: Run) =>
-    run.mono ? fonts.mono : run.serif
-      ? run.bold && run.italic ? fonts.serifBoldItalic : run.bold ? fonts.serifBold : run.italic ? fonts.serifItalic : fonts.serif
-      : run.bold && run.italic ? fonts.boldItalic : run.bold ? fonts.bold : run.italic ? fonts.italic : fonts.regular
+  const fontApprox = (run: Run) => fontForStyle(fonts, run)
 
   /** Expands tabs to the next tab stop (default 0.5in grid), with
    *  dot leaders where the stop asks for them (TOC entries). */

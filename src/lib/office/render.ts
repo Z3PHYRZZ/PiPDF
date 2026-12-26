@@ -24,6 +24,9 @@ export type OfficeFonts = {
   italic: PDFFont
   boldItalic: PDFFont
   mono: PDFFont
+  monoBold: PDFFont
+  monoItalic: PDFFont
+  monoBoldItalic: PDFFont
   serif: PDFFont
   serifBold: PDFFont
   serifItalic: PDFFont
@@ -36,12 +39,38 @@ export async function loadOfficeFonts(doc: PDFDocument): Promise<OfficeFonts> {
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
     boldItalic: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
+    // Courier has real bold/italic faces too. Dropping them printed
+    // bold code blocks and Consolas spans at regular weight.
     mono: await doc.embedFont(StandardFonts.Courier),
+    monoBold: await doc.embedFont(StandardFonts.CourierBold),
+    monoItalic: await doc.embedFont(StandardFonts.CourierOblique),
+    monoBoldItalic: await doc.embedFont(StandardFonts.CourierBoldOblique),
     serif: await doc.embedFont(StandardFonts.TimesRoman),
     serifBold: await doc.embedFont(StandardFonts.TimesRomanBold),
     serifItalic: await doc.embedFont(StandardFonts.TimesRomanItalic),
     serifBoldItalic: await doc.embedFont(StandardFonts.TimesRomanBoldItalic),
   }
+}
+
+/** The face for a run's weight/slant/family: every family keeps its
+ *  bold and italic, including monospace. */
+export function fontForStyle(fonts: OfficeFonts, style: { mono?: boolean; serif?: boolean; bold?: boolean; italic?: boolean }): PDFFont {
+  if (style.mono) {
+    if (style.bold && style.italic) return fonts.monoBoldItalic
+    if (style.bold) return fonts.monoBold
+    if (style.italic) return fonts.monoItalic
+    return fonts.mono
+  }
+  if (style.serif) {
+    if (style.bold && style.italic) return fonts.serifBoldItalic
+    if (style.bold) return fonts.serifBold
+    if (style.italic) return fonts.serifItalic
+    return fonts.serif
+  }
+  if (style.bold && style.italic) return fonts.boldItalic
+  if (style.bold) return fonts.bold
+  if (style.italic) return fonts.italic
+  return fonts.regular
 }
 
 export const INK = rgb(0.1, 0.1, 0.1)
@@ -276,19 +305,6 @@ type Piece = {
 
 export type TextLine = { pieces: Piece[]; width: number; size: number }
 
-function fontFor(fonts: OfficeFonts, style: RunStyle): PDFFont {
-  if (style.mono) return fonts.mono
-  if (style.serif) {
-    if (style.bold && style.italic) return fonts.serifBoldItalic
-    if (style.bold) return fonts.serifBold
-    if (style.italic) return fonts.serifItalic
-    return fonts.serif
-  }
-  if (style.bold && style.italic) return fonts.boldItalic
-  if (style.bold) return fonts.bold
-  if (style.italic) return fonts.italic
-  return fonts.regular
-}
 
 function appendPiece(line: TextLine, piece: Omit<Piece, 'width'> & { width: number }) {
   const last = line.pieces[line.pieces.length - 1]
@@ -352,7 +368,7 @@ export function wrapRuns(
     if (!text) continue
     const size = run.size ?? fallbackSize
     const color = run.color ?? fallbackColor
-    const font = fontFor(fonts, run)
+    const font = fontForStyle(fonts, run)
     const underline = !!run.underline
     const strike = !!run.strike
     const dy = run.dy
@@ -1015,6 +1031,156 @@ function decodeTiff(bytes: Uint8Array): Raster | null {
   }
 }
 
+/** Bounds-checked little-endian reads over a byte slice. */
+function emfReader(bytes: Uint8Array) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return {
+    u16: (o: number) => (o + 2 <= bytes.length ? view.getUint16(o, true) : 0),
+    i32: (o: number) => (o + 4 <= bytes.length ? view.getInt32(o, true) : 0),
+    u32: (o: number) => (o + 4 <= bytes.length ? view.getUint32(o, true) : 0),
+  }
+}
+
+type DibInfo = { width: number; height: number; bpp: number; headerSize: number; paletteSize: number }
+
+/** Reads a BITMAPINFOHEADER/BITMAPCOREHEADER at `at`, or null when the
+ *  bytes there are not a plausible bitmap header. */
+function readDibInfo(bytes: Uint8Array, at: number): DibInfo | null {
+  const { u32, i32, u16 } = emfReader(bytes)
+  if (at + 12 > bytes.length) return null
+  const headerSize = u32(at)
+  // 12 = BITMAPCOREHEADER, 40/52/56/108/124 = BITMAPINFOHEADER family.
+  if (headerSize !== 12 && (headerSize < 40 || headerSize > 260)) return null
+  const width = headerSize === 12 ? u16(at + 4) : i32(at + 4)
+  const height = headerSize === 12 ? u16(at + 6) : Math.abs(i32(at + 8))
+  const bpp = headerSize === 12 ? u16(at + 10) : u16(at + 14)
+  if (width <= 0 || height <= 0) return null
+  let paletteSize = bpp <= 8 ? 1 << bpp : 0
+  if (headerSize !== 12) {
+    // Only BI_RGB (0) and BI_BITFIELDS (3) at 32bpp decode without a
+    // decompressor.
+    const compression = u32(at + 16)
+    if (compression !== 0 && !(compression === 3 && bpp === 32)) return null
+    const clrUsed = u32(at + 32)
+    if (clrUsed) paletteSize = clrUsed
+  }
+  return { width, height, bpp, headerSize, paletteSize }
+}
+
+/** Pixels of a device-independent bitmap (bottom-up rows, BGR order). */
+function decodeDib(bytes: Uint8Array, info: DibInfo, bitsAt: number): Raster | null {
+  const { width, height, bpp, paletteSize, headerSize } = info
+  if (width <= 0 || height <= 0 || width * height > 40_000_000) return null
+  if (![1, 4, 8, 16, 24, 32].includes(bpp)) return null
+  const paletteAt = headerSize === 12 ? 12 : headerSize
+  const entrySize = headerSize === 12 ? 3 : 4
+  const palette = bytes.subarray(paletteAt, paletteAt + paletteSize * entrySize)
+  const rowBytes = Math.floor((bpp * width + 31) / 32) * 4
+  const needed = rowBytes * height
+  if (bitsAt < 0 || bitsAt + needed > bytes.length) return null
+  const rgba = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    // DIB rows run bottom-up unless the height was negative (a
+    // negative height was already collapsed in readDibInfo; Office
+    // exports are top-down only for DIBV5).
+    const srcRow = height - 1 - y
+    for (let x = 0; x < width; x++) {
+      const dst = (y * width + x) * 4
+      const src = bitsAt + srcRow * rowBytes
+      if (bpp === 32 || bpp === 24) {
+        const step = bpp / 8
+        const at = src + x * step
+        rgba[dst] = bytes[at + 2] ?? 0
+        rgba[dst + 1] = bytes[at + 1] ?? 0
+        rgba[dst + 2] = bytes[at] ?? 0
+        // BI_RGB 32bpp reserves the high byte; Office leaves it 0 on
+        // opaque pixels, so only treat non-zero alpha as transparency.
+        const alpha = bpp === 32 ? (bytes[at + 3] ?? 0) : 255
+        rgba[dst + 3] = alpha === 0 ? 255 : alpha
+      } else if (bpp === 16) {
+        const v = (bytes[src + x * 2] ?? 0) | ((bytes[src + x * 2 + 1] ?? 0) << 8)
+        rgba[dst] = ((v >> 10) & 0x1f) * 8
+        rgba[dst + 1] = ((v >> 5) & 0x1f) * 8
+        rgba[dst + 2] = (v & 0x1f) * 8
+        rgba[dst + 3] = 255
+      } else {
+        // 1/4/8 bpp: palette index packed at the row's bit depth.
+        const perByte = 8 / bpp
+        const byteAt = src + Math.floor(x / perByte)
+        const shift = 8 - bpp * ((x % perByte) + 1)
+        const index = ((bytes[byteAt] ?? 0) >> shift) & ((1 << bpp) - 1)
+        const pal = index * entrySize
+        rgba[dst] = palette[pal + 2] ?? 0
+        rgba[dst + 1] = palette[pal + 1] ?? 0
+        rgba[dst + 2] = palette[pal] ?? 0
+        rgba[dst + 3] = 255
+      }
+    }
+  }
+  return { width, height, rgba }
+}
+
+/**
+ * EMF/WMF decoder for the shape Office actually embeds: a single
+ * STRETCHDIBITS record carrying a complete device-independent bitmap.
+ * Vector-only metafiles (no bitmap record) return null, and the caller
+ * discloses the drop as before.
+ */
+function decodeMetafile(bytes: Uint8Array): Raster | null {
+  try {
+    const { u16, u32 } = emfReader(bytes)
+    if (bytes.length < 8) return null
+    if (u32(0) === 1) {
+      // EMF records: [type, size] then payload. STRETCHDIBITS (81)
+      // stores both the bitmap info and the bits at offsets relative
+      // to the record start, so no scanning is needed.
+      for (let off = 0; off + 8 <= bytes.length; ) {
+        const kind = u32(off)
+        const size = u32(off + 4)
+        if (size < 8 || off + size > bytes.length) break
+        if (kind === 81) {
+          // bounds(16) then xDest..cySrc(24) => offsets at +40.
+          const bmiAt = off + u32(off + 8 + 40)
+          const bitsAt = off + u32(off + 8 + 48)
+          const info = readDibInfo(bytes, bmiAt)
+          const raster = info ? decodeDib(bytes, info, bitsAt) : null
+          if (raster) return raster
+        }
+        off += size
+      }
+      return null
+    }
+    let off = 0
+    if (u32(0) === 0x9ac6cdd7) off = 22
+    // The METAHEADER is 18 bytes, but `headerSize` is in words and
+    // some writers store more; honour it.
+    const headerWords = u16(off + 2)
+    off += headerWords ? headerWords * 2 : 18
+    for (; off + 6 <= bytes.length; ) {
+      const sizeWords = u16(off)
+      const fn = u16(off + 2)
+      if (sizeWords === 0) break
+      const size = sizeWords * 2
+      if (size < 6 || off + size > bytes.length) break
+      // META_STRETCHDIB (0x0F43): rop(4) usage(2) then eight 16-bit
+      // source/destination fields, then the bitmap info.
+      if (fn === 0x0f43) {
+        const bmiAt = off + 6 + 4 + 2 + 16
+        const info = readDibInfo(bytes, bmiAt)
+        const bitsAt = info
+          ? bmiAt + (info.headerSize === 12 ? 12 : info.headerSize) + info.paletteSize * (info.headerSize === 12 ? 3 : 4)
+          : -1
+        const raster = info ? decodeDib(bytes, info, bitsAt) : null
+        if (raster) return raster
+      }
+      off += size
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Browser canvas decode for formats with no pure-JS decoder here
  * (WebP above all; TIFF in Safari). Returns null outside a browser —
@@ -1054,7 +1220,7 @@ export async function embedImageBytes(doc: PDFDocument, bytes: Uint8Array): Prom
     }
     // GIF/BMP are common in older Office documents; decode them rather
     // than dropping the picture silently.
-    const raster = decodeGif(bytes) ?? decodeBmp(bytes) ?? decodeTiff(bytes)
+    const raster = decodeGif(bytes) ?? decodeBmp(bytes) ?? decodeTiff(bytes) ?? decodeMetafile(bytes)
     if (raster) return await doc.embedPng(encodePng(raster.width, raster.height, raster.rgba))
     // WebP (and anything else the browser can decode) via canvas.
     const png = await decodeViaCanvas(bytes)

@@ -5,8 +5,9 @@ import { parseXml, attr, child, textOf } from './xml'
 import { docxToPdf } from './docx'
 import { pptxToPdf } from './pptx'
 import { xlsxToPdf } from './xlsx'
-import { aggregateWarnings, mergePdfs, officeKind } from './convert'
+import { aggregateWarnings, convertOfficeBytes, mergePdfs, officeKind } from './convert'
 import { extractPdf } from '../docx/extract'
+import { embedImageBytes, imageFormatName } from './render'
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWREEmIY1TCqYfhqAAAUBCwQ4b89uwAAAABJRU5ErkJggg==',
@@ -1679,5 +1680,133 @@ describe('pptx dense-deck overflow and warning aggregation', () => {
       'speaker notes on 2 slides not printed',
       'gradient fills are approximated with a single colour',
     ])
+  })
+})
+
+describe('monospace weight and extra source formats', () => {
+  async function docxWithBody(body: string): Promise<Uint8Array> {
+    const zip = new JSZip()
+    zip.file('_rels/.rels', `<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${R_NS}/officeDocument" Target="word/document.xml"/></Relationships>`)
+    zip.file('word/document.xml', `<w:document xmlns:w="${W_NS}"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`)
+    return new Uint8Array(await zip.generateAsync({ type: 'nodebuffer' }))
+  }
+
+  it('keeps bold and italic in monospace runs', async () => {
+    // Courier has real bold/italic faces; dropping them printed bold code
+    // blocks and Consolas spans at regular weight.
+    const out = await docxToPdf(await docxWithBody(`
+      <w:p><w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:b/></w:rPr><w:t>MonoBold</w:t></w:r></w:p>
+      <w:p><w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:i/></w:rPr><w:t>MonoItalic</w:t></w:r></w:p>
+      <w:p><w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/></w:rPr><w:t>MonoPlain</w:t></w:r></w:p>
+    `))
+    const spans = (await extractPdf(out.bytes)).flatMap((p) => p.lines.flatMap((l) => l.spans))
+    const find = (needle: string) => spans.find((s) => s.text.replace(/\s+/g, '').includes(needle))
+    expect(find('MonoBold')?.bold).toBe(true)
+    expect(find('MonoItalic')?.italic).toBe(true)
+    expect(find('MonoPlain')?.bold).toBe(false)
+  })
+
+  it('reads RTF: styling, headings, page breaks and Unicode escapes', async () => {
+    const rtf = String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}
+\pard\b\fs40 Release Notes\par
+\pard Body copy with a \b bold\b0  word and a \i slanted\i0  word.\par
+\page
+\pard Last page with \u8364?uro.\par
+}`
+    const out = await convertOfficeBytes(new TextEncoder().encode(rtf), 'notes.rtf')
+    expect(out.kind).toBe('rtf')
+    expect(out.pages).toBe(2)
+    const pages = await extractPdf(out.bytes)
+    const first = pages[0].lines.map((l) => l.text).join(' ')
+    expect(first).toContain('Release Notes')
+    expect(first).toContain('bold')
+    expect(pages[1].lines.map((l) => l.text).join(' ')).toContain('Last page')
+    const boldText = pages.flatMap((p) => p.lines.flatMap((l) => l.spans.filter((s) => s.bold).map((s) => s.text))).join('')
+    expect(boldText).toContain('bold')
+  })
+
+  it('reads ODT paragraphs and headings', async () => {
+    const zip = new JSZip()
+    zip.file('mimetype', 'application/vnd.oasis.opendocument.text')
+    zip.file('content.xml', `<?xml version="1.0"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+<office:body><office:text>
+<text:h text:style-name="Heading_1">Chapter One</text:h>
+<text:p>Plain paragraph with <text:span text:style-name="T_bold">strong words</text:span> inside.</text:p>
+<text:p text:style-name="Heading_2">Section</text:p>
+</office:text></office:body></office:document-content>`)
+    const out = await convertOfficeBytes(new Uint8Array(await zip.generateAsync({ type: 'nodebuffer' })), 'doc.odt')
+    expect(out.kind).toBe('odt')
+    const text = (await extractPdf(out.bytes))[0].lines.map((l) => l.text).join(' ')
+    expect(text).toContain('Chapter One')
+    expect(text).toContain('strong words')
+  })
+
+  it('accepts .ptt (typed template extension) and reads a legacy deck', async () => {
+    expect(officeKind('deck.ptt')).toBe('ppt')
+    expect(officeKind('Report.PPT')).toBe('ppt')
+    expect(officeKind('notes.rtf')).toBe('rtf')
+    expect(officeKind('paper.odt')).toBe('odt')
+    expect(officeKind('slides.odp')).toBe('odp')
+  })
+})
+
+describe('metafile pictures (EMF/WMF) keep their bitmap', () => {
+  /** EMF with one STRETCHDIBITS record carrying a 2x2 32bpp bitmap.
+   *  Record layout as Office writes it: [type,size], bounds(16), six
+   *  32-bit fields(24), then offBmiSrc/cbBmiSrc/offBitsSrc/cbBitsSrc/
+   *  usageSrc, then the DIB header and pixels. Both offsets are relative
+   *  to the record start. */
+  function emfFixture(): Uint8Array {
+    const headerSize = 8 + 60
+    const recordHeader = 8
+    const bodyBeforeDib = 60
+    const dibAt = recordHeader + bodyBeforeDib
+    const bitsAt = dibAt + 40
+    const recordSize = bitsAt + 16
+    const bytes = new Uint8Array(headerSize + recordSize + 8 + 12)
+    const view = new DataView(bytes.buffer)
+    view.setUint32(0, 1, true)
+    view.setUint32(4, headerSize, true)
+    const recAt = headerSize
+    view.setUint32(recAt, 81, true)
+    view.setUint32(recAt + 4, recordSize, true)
+    view.setUint32(recAt + 8 + 40, dibAt, true)
+    view.setUint32(recAt + 8 + 44, 40, true)
+    view.setUint32(recAt + 8 + 48, bitsAt, true)
+    view.setUint32(recAt + 8 + 52, 16, true)
+    view.setUint32(recAt + 8 + 56, 0, true)
+    view.setUint32(recAt + dibAt, 40, true)
+    view.setInt32(recAt + dibAt + 4, 2, true)
+    view.setInt32(recAt + dibAt + 8, 2, true)
+    view.setUint16(recAt + dibAt + 12, 1, true)
+    view.setUint16(recAt + dibAt + 14, 32, true)
+    view.setUint32(recAt + dibAt + 20, 16, true)
+    bytes.set([255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 255, 255, 255, 0], recAt + bitsAt)
+    const eofAt = recAt + recordSize
+    view.setUint32(eofAt, 14, true)
+    view.setUint32(eofAt + 4, 20, true)
+    return bytes
+  }
+
+  it('embeds the bitmap inside an EMF instead of dropping the picture', async () => {
+    const doc = await PDFDocument.create()
+    const img = await embedImageBytes(doc, emfFixture())
+    expect(img).not.toBeNull()
+    expect(img?.width).toBe(2)
+    expect(img?.height).toBe(2)
+  })
+
+  it('reports EMF as a known format, and still declines a bare vector metafile', async () => {
+    expect(imageFormatName(emfFixture())).toBe('EMF')
+    // Header + EOF only: no bitmap record, so nothing to embed.
+    const empty = new Uint8Array(28)
+    const view = new DataView(empty.buffer)
+    view.setUint32(0, 1, true)
+    view.setUint32(4, 8, true)
+    view.setUint32(8, 14, true)
+    view.setUint32(12, 20, true)
+    const doc = await PDFDocument.create()
+    expect(await embedImageBytes(doc, empty)).toBeNull()
   })
 })
