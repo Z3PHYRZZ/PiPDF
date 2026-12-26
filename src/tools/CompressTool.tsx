@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { readBytes, loadPdfJs, canvasToJpegBytes, formatBytes, PDFDocument, downloadBlob } from '../lib/pdf'
+import { readBytes, loadPdfJs, canvasToJpegBytes, formatBytes, PDFDocument } from '../lib/pdf'
 
 export default function CompressTool() {
   const [file, setFile] = useState<File | null>(null)

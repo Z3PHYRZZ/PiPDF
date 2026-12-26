@@ -2,13 +2,22 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search, ShieldCheck, Zap, Banknote, ArrowRight } from 'lucide-react'
 import { tools, categories, type ToolCategory } from '../tools/registry'
-import { Dropzone } from '../components/ui'
+import { Dropzone, ErrorNote } from '../components/ui'
+import { routeHomeFiles, stashPendingFiles, type HomeRoute } from '../lib/pendingFiles'
 import { ToolIcon } from '../components/ToolIcon'
 
 export function Home() {
   const [filter, setFilter] = useState<'All' | ToolCategory>('All')
   const [q, setQ] = useState('')
+  const [choice, setChoice] = useState<Extract<HomeRoute, { kind: 'choice' }> | null>(null)
+  const [dropError, setDropError] = useState('')
   const navigate = useNavigate()
+  const goToTool = (toolId: string, files: File[]) => {
+    // Hand the actual files to the destination tool (H5) instead of
+    // landing the user on an empty page to drop them again.
+    stashPendingFiles(toolId, files)
+    navigate(`/tool/${toolId}`)
+  }
   const list = tools.filter((t) => {
     const catOk = filter === 'All' || t.category === filter
     const qOk = !q || (t.name + ' ' + t.description).toLowerCase().includes(q.toLowerCase())
@@ -30,12 +39,51 @@ export function Home() {
             multiple
             hint="Drop a PDF, image or Office file to see the tools that fit it"
             onFiles={(files) => {
-              const isPdf = files.every((f) => f.type === 'application/pdf' || f.name.endsWith('.pdf'))
-              const isOffice = files.every((f) => /\.(docx|pptx|xlsx)$/i.test(f.name))
-              navigate(`/tool/${isPdf ? (files.length > 1 ? 'merge' : 'split') : isOffice ? 'office-to-pdf' : 'img-to-pdf'}`)
+              const route = routeHomeFiles(files)
+              if (route.kind === 'tool') {
+                setChoice(null)
+                setDropError('')
+                goToTool(route.toolId, route.files)
+              } else if (route.kind === 'choice') {
+                setDropError('')
+                setChoice(route)
+              } else {
+                setChoice(null)
+                setDropError(
+                  `No tool here can use ${route.files.map((f) => f.name).join(', ')}. Drop a PDF, an image, or a .docx/.pptx/.xlsx file.`,
+                )
+              }
             }}
           />
         </div>
+        {dropError && (
+          <div className="mx-auto mt-4 max-w-2xl text-left">
+            <ErrorNote message={dropError} />
+          </div>
+        )}
+        {choice && (
+          <div className="mx-auto mt-4 max-w-2xl space-y-3 rounded-stadium bg-lifted p-5 text-left">
+            <p className="font-medium">Those files fit different tools. Which group do you want to start with?</p>
+            <div className="flex flex-wrap gap-2">
+              {choice.groups.map((g) => (
+                <button
+                  key={g.kind}
+                  className="rounded-cta bg-ink px-4 py-2.5 text-sm font-medium text-canvas hover:bg-charcoal"
+                  onClick={() => goToTool(g.toolId, g.files)}
+                >
+                  {g.label}: {g.files.length} file{g.files.length === 1 ? '' : 's'}
+                </button>
+              ))}
+              <button
+                className="rounded-cta border-[1.5px] border-ink px-4 py-2.5 text-sm font-medium hover:bg-bone"
+                onClick={() => setChoice(null)}
+              >
+                Cancel
+              </button>
+            </div>
+            <p className="text-sm text-slate">The other files stay on your device; drop them again when you are ready.</p>
+          </div>
+        )}
         <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left sm:grid-cols-3">
           {[
             { icon: ShieldCheck, title: 'Private', text: 'No server, no upload, no file retention.' },
@@ -145,7 +193,9 @@ export function Home() {
         <p className="mt-3 max-w-2xl text-sm text-slate">
           Each tool reads your PDF with pdf.js or pdf-lib in memory, rebuilds it, and hands it back
           as a download. There is no server to upload to, so there is nothing to retain, breach or
-          log. {tools.length} tools work this way, including offline once the page has loaded.
+          log. All {tools.length} tools work this way in your browser; a tool you have already
+          opened keeps working if your connection drops, though OCR downloads its language data
+          the first time you use it.
         </p>
       </section>
     </div>

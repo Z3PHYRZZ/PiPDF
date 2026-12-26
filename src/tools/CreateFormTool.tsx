@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, FileText, Download } from 'lucide-react'
+import { Plus, Trash2, Download } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, Select, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { readBytes, loadPdfLib, loadPdfJs, renderPageToCanvas } from '../lib/pdf'

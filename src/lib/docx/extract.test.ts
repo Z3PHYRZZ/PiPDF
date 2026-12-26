@@ -91,3 +91,119 @@ describe('extractEmbeddedFonts', () => {
     expect(fonts[0].data.length).toBe(512)
   })
 })
+
+describe('extractPdf hidden text (audit C3)', () => {
+  it('does not reveal white-on-white, near-white or black-box-covered text', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    p.drawText('Visible hello world this is normal text', { x: 50, y: 780, size: 12, font: f })
+    p.drawText('WhiteSecret', { x: 50, y: 740, size: 12, font: f, color: rgb(1, 1, 1) })
+    p.drawText('CoveredSecret', { x: 50, y: 700, size: 12, font: f })
+    p.drawRectangle({ x: 40, y: 690, width: 220, height: 30, color: rgb(0, 0, 0) })
+    p.drawText('NearWhiteSecret', { x: 50, y: 660, size: 12, font: f, color: rgb(0.99, 0.99, 0.99) })
+    // White text on a black box is visible and must survive.
+    p.drawRectangle({ x: 40, y: 600, width: 220, height: 30, color: rgb(0, 0, 0) })
+    p.drawText('WhiteOnBlackVisible', { x: 50, y: 610, size: 12, font: f, color: rgb(1, 1, 1) })
+    const pages = await extractPdf(new Uint8Array(await doc.save()))
+    const text = pages[0].lines.map((l) => l.text).join('\n')
+    expect(text).toContain('Visible hello world')
+    expect(text).toContain('WhiteOnBlackVisible')
+    expect(text).not.toContain('WhiteSecret')
+    expect(text).not.toContain('CoveredSecret')
+    expect(text).not.toContain('NearWhiteSecret')
+  })
+
+  it('drops render-mode-3, transparent and clipped-out text', async () => {
+    const {
+      pushGraphicsState,
+      popGraphicsState,
+      setTextRenderingMode,
+      TextRenderingMode,
+      rectangle,
+      clip,
+      endPath,
+    } = await import('pdf-lib')
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    p.drawText('Visible normal text here ok', { x: 50, y: 780, size: 12, font: f })
+    p.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible))
+    p.drawText('RenderMode3Secret', { x: 50, y: 740, size: 12, font: f })
+    p.pushOperators(popGraphicsState())
+    p.drawText('AlphaZeroSecret', { x: 50, y: 700, size: 12, font: f, opacity: 0 })
+    p.pushOperators(pushGraphicsState(), rectangle(400, 100, 50, 50), clip(), endPath())
+    p.drawText('ClippedOutSecret', { x: 50, y: 620, size: 12, font: f })
+    p.pushOperators(popGraphicsState())
+    p.drawText('AfterClipVisible', { x: 50, y: 580, size: 12, font: f })
+    const pages = await extractPdf(new Uint8Array(await doc.save()))
+    const text = pages[0].lines.map((l) => l.text).join('\n')
+    expect(text).toContain('Visible normal text')
+    expect(text).toContain('AfterClipVisible')
+    expect(text).not.toContain('RenderMode3Secret')
+    expect(text).not.toContain('AlphaZeroSecret')
+    expect(text).not.toContain('ClippedOutSecret')
+  })
+
+  it('does not emit both a full-page scan image and its text layer', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWREEmIY1TCqYfhqAAAUBCwQ4b89uwAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    const img = await doc.embedPng(png)
+    p.drawImage(img, { x: 0, y: 0, width: 595, height: 842 })
+    for (let i = 0; i < 10; i++) {
+      p.drawText(`Scanned page text layer line ${i + 1} with enough words`, {
+        x: 50,
+        y: 780 - i * 60,
+        size: 12,
+        font: f,
+      })
+    }
+    const pages = await extractPdf(new Uint8Array(await doc.save()))
+    expect(pages[0].charCount).toBeGreaterThan(40)
+    expect(pages[0].images).toHaveLength(0)
+  })
+
+  it('keeps a full-page image when the text is only a short caption', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWREEmIY1TCqYfhqAAAUBCwQ4b89uwAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    const img = await doc.embedPng(png)
+    p.drawImage(img, { x: 0, y: 0, width: 595, height: 842 })
+    p.drawText('Figure 1: a caption', { x: 50, y: 40, size: 12, font: f })
+    const pages = await extractPdf(new Uint8Array(await doc.save()))
+    expect(pages[0].images).toHaveLength(1)
+  })
+})
+
+describe('extractPdf rotated pages (audit C4)', () => {
+  it.each([90, 270, 180])('extracts two lines in order from a %i-degree page', async (rotation) => {
+    const { degrees } = await import('pdf-lib')
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    p.drawText('Rotated page first line of text here', { x: 50, y: 780, size: 12, font: f })
+    p.drawText('Rotated page second line follows below', { x: 50, y: 750, size: 12, font: f })
+    p.setRotation(degrees(rotation))
+    const pages = await extractPdf(new Uint8Array(await doc.save()))
+    expect(pages[0].width).toBeCloseTo(595, 0)
+    expect(pages[0].height).toBeCloseTo(842, 0)
+    expect(pages[0].lines.map((l) => l.text)).toEqual([
+      'Rotated page first line of text here',
+      'Rotated page second line follows below',
+    ])
+    // Horizontal geometry in reading orientation, not a tall narrow strip.
+    expect(pages[0].lines[0].width).toBeGreaterThan(150)
+    expect(pages[0].lines[0].height).toBeLessThan(30)
+    expect(pages[0].lines[0].x).toBeCloseTo(50, 0)
+    expect(pages[0].lines[1].y).toBeGreaterThan(pages[0].lines[0].y)
+  })
+})

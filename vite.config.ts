@@ -4,6 +4,21 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Match production (vercel.json) COOP/COEP in dev (M14), so anything the
+  // cross-origin isolation policy breaks (e.g. a CDN asset without CORP)
+  // breaks here first, not only after deploy.
+  server: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+  },
+  preview: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+  },
   optimizeDeps: {
     // mupdf's ES bundle contains a top-level `await import("node:fs")` inside a
     // Node-only branch. esbuild's dependency pre-bundler chokes on it, so it is

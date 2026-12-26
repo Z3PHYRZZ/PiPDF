@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ShieldCheck, Download } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { readBytes } from '../lib/pdf'

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import JSZip from 'jszip'
 import { Button, Dropzone, ErrorNote, Field, FileChips, Segmented } from '../components/ui'
 import { ResultCard, ToolLayout, useToolRun } from '../components/ToolShell'
-import { OFFICE_ACCEPT, convertOffice, mergePdfs, officeKind } from '../lib/office/convert'
+import { MAX_OFFICE_BYTES, OFFICE_ACCEPT, convertOfficeBytes, mergePdfs } from '../lib/office/convert'
+import { failureNote, runBatch } from '../lib/batch'
+import { zipEntries } from '../lib/zip'
 
 export default function OfficeToPdfTool() {
   const [files, setFiles] = useState<File[]>([])
@@ -12,57 +13,69 @@ export default function OfficeToPdfTool() {
   const doRun = () =>
     run(async (setProgress) => {
       if (!files.length) throw new Error('Choose at least one Word, Excel or PowerPoint file.')
-      const converted: { name: string; bytes: Uint8Array; pages: number }[] = []
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i]
-        const kind = officeKind(file.name)
-        if (!kind) throw new Error(`${file.name}: only .docx, .pptx and .xlsx files are supported.`)
-        setProgress(`Converting ${i + 1} of ${files.length}: ${file.name}`)
-        try {
-          const out = await convertOffice(kind, new Uint8Array(await file.arrayBuffer()))
-          converted.push({ name: file.name.replace(/\.[^.]+$/, ''), ...out })
-        } catch (e) {
-          throw new Error(`${file.name}: ${e instanceof Error ? e.message : String(e)}`)
-        }
+      // Per-file conversion (H7): one corrupt file must not discard the
+      // files that already converted. Successes are offered; failures are
+      // named in the result note.
+      const { successes, failures } = await runBatch(
+        files,
+        (f) => f.name,
+        async (file) => {
+          if (file.size > MAX_OFFICE_BYTES) throw new Error('larger than 100 MB and was refused')
+          // Kind is sniffed from the package contents, so renamed and
+          // macro-enabled (.docm/.xlsm/.pptm) files convert as what
+          // they are instead of failing on the extension.
+          const out = await convertOfficeBytes(new Uint8Array(await file.arrayBuffer()), file.name)
+          const base = file.name.trim().replace(/\.[^.]+$/, '').trim()
+          return { name: base || 'document', ...out }
+        },
+        (i, total, file) => setProgress(`Converting ${i + 1} of ${total}: ${file.name}`),
+      )
+      const converted = successes.map((s) => s.value)
+      if (!converted.length) {
+        throw new Error(`No files could be converted. ${failureNote(failures)}`)
       }
+      const failedNote = failures.length ? ` · ${failureNote(failures)}` : ''
 
       const totalPages = converted.reduce((sum, c) => sum + c.pages, 0)
+      // Hidden/deleted content (hidden rows, columns, sheets, slides
+      // and shapes, hidden or tracked-deleted text, comments) is kept
+      // out of the PDF; say so instead of silently changing the file.
+      const totalExcluded = converted.reduce((sum, c) => sum + c.excludedHidden, 0)
+      const excludedNote = totalExcluded
+        ? ` · ${totalExcluded} hidden/deleted item${totalExcluded === 1 ? '' : 's'} excluded`
+        : ''
+      // Anything the converter could not reproduce (dropped images,
+      // uncalculated formulas, collapsed empty bands, …) is named in
+      // the result instead of passing as a clean conversion.
+      const allWarnings = [...new Set(converted.flatMap((c) => c.warnings))]
+      const warningNote = allWarnings.length ? ` · ⚠ ${allWarnings.join('; ')}` : ''
 
       if (mode === 'single') {
         if (converted.length === 1) {
           return {
             filename: `${converted[0].name}.pdf`,
             bytes: converted[0].bytes,
-            note: `${converted[0].pages} page${converted[0].pages === 1 ? '' : 's'}`,
+            note: `${converted[0].pages} page${converted[0].pages === 1 ? '' : 's'}${excludedNote}${warningNote}${failedNote}`,
           }
         }
         setProgress('Combining PDFs…')
-        const merged = await mergePdfs(converted.map((c) => c.bytes))
+        const merged = await mergePdfs(converted.map((c) => c.bytes), converted.map((c) => c.name))
         return {
           filename: 'office-files.pdf',
           bytes: merged.bytes,
-          note: `${converted.length} files → ${merged.pages} page${merged.pages === 1 ? '' : 's'}`,
+          note: `${converted.length} files → ${merged.pages} page${merged.pages === 1 ? '' : 's'}${excludedNote}${warningNote}${failedNote}`,
         }
       }
 
       setProgress('Packing ZIP…')
-      const zip = new JSZip()
-      const used = new Set<string>()
-      for (const c of converted) {
-        const base = c.name || 'document'
-        let name = `${base}.pdf`
-        let n = 2
-        while (used.has(name.toLowerCase())) name = `${base} (${n++}).pdf`
-        used.add(name.toLowerCase())
-        zip.file(name, c.bytes)
-      }
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' })
+      const blob = await zipEntries(
+        converted.map((c) => ({ name: `${c.name || 'document'}.pdf`, data: c.bytes })),
+      )
       return {
         filename: 'office-files.zip',
         bytes: null,
         blob,
-        note: `${converted.length} PDFs · ${totalPages} page${totalPages === 1 ? '' : 's'} total`,
+        note: `${converted.length} PDFs · ${totalPages} page${totalPages === 1 ? '' : 's'} total${excludedNote}${warningNote}${failedNote}`,
       }
     })
 
@@ -79,12 +92,13 @@ export default function OfficeToPdfTool() {
             accept={OFFICE_ACCEPT}
             multiple
             onFiles={(f) => setFiles((prev) => [...prev, ...f])}
-            hint="DOCX, PPTX or XLSX — drop several to batch them"
+            hint="Word, PowerPoint or Excel (incl. .docm/.pptm/.xlsm) — drop several to batch them"
           />
           <FileChips
             files={files}
             onRemove={(i) => setFiles(files.filter((_, j) => j !== i))}
             onClear={() => setFiles([])}
+            onReorder={setFiles}
           />
           <Field label="Output">
             <Segmented

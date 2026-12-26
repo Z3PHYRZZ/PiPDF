@@ -4,6 +4,7 @@ import { Dropzone, FileChips, Button, ErrorNote, Segmented } from '../components
 import { ToolLayout } from '../components/ToolShell'
 import { readBytes, loadPdfJs, renderPageToBlob, formatBytes, downloadBytes } from '../lib/pdf'
 import { convertPdfToDocx, type ConvertResult } from '../lib/docx/convert'
+import { outputBaseName } from '../lib/textExtract'
 import type { PageStrategy } from '../lib/docx/types'
 
 const STRATEGY_LABEL: Record<PageStrategy, string> = {
@@ -21,12 +22,19 @@ const STRATEGY_COLOR: Record<PageStrategy, string> = {
 export default function PdfToDocxTool() {
   const [file, setFile] = useState<File | null>(null)
   const [ocr, setOcr] = useState(true)
+  const [ocrLang, setOcrLang] = useState('eng')
   const [pageBreak, setPageBreak] = useState(true)
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [result, setResult] = useState<ConvertResult | null>(null)
-  const [originalPages, setOriginalPages] = useState<string[]>([])
+  // Original pages render lazily, one at a time, only when viewed: rendering
+  // every page up front was the memory peak on long documents, and a failure
+  // there failed the whole conversion after the DOCX was already built (M1).
+  const [originalUrl, setOriginalUrl] = useState('')
+  const originalCache = useRef(new Map<number, string>())
+  const pdfBytesRef = useRef<Uint8Array | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const [selected, setSelected] = useState(0)
   const viewerRef = useRef<HTMLDivElement>(null)
   const [viewerW, setViewerW] = useState(0)
@@ -45,46 +53,85 @@ export default function PdfToDocxTool() {
   }, [result])
   const [overrides, setOverrides] = useState<Record<number, PageStrategy>>({})
 
-  const revokeOriginals = (urls: string[]) => {
-    for (const url of urls) URL.revokeObjectURL(url)
+  const revokeOriginals = () => {
+    for (const url of originalCache.current.values()) URL.revokeObjectURL(url)
+    originalCache.current.clear()
+    setOriginalUrl('')
   }
 
   const reset = () => {
-    revokeOriginals(originalPages)
+    abortRef.current?.abort()
+    revokeOriginals()
+    pdfBytesRef.current = null
     setResult(null)
     setError('')
     setProgress('')
-    setOriginalPages([])
     setSelected(0)
     setShowOriginal(false)
     setOverrides({})
   }
+
+  // Render the selected original page on demand (cached per page).
+  useEffect(() => {
+    if (!showOriginal || !result || !pdfBytesRef.current) return
+    const pageNo = result.previews[selected]?.page
+    if (!pageNo) return
+    const cached = originalCache.current.get(pageNo)
+    if (cached) {
+      setOriginalUrl(cached)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const pdfjs = await loadPdfJs(new Uint8Array(pdfBytesRef.current!))
+        try {
+          const blob = await renderPageToBlob(pdfjs, pageNo, 1.3, 'image/png')
+          if (cancelled) return
+          const url = URL.createObjectURL(blob)
+          originalCache.current.set(pageNo, url)
+          setOriginalUrl(url)
+        } finally {
+          await pdfjs.destroy().catch(() => {})
+        }
+      } catch {
+        // Preview-only failure: the DOCX result stands.
+        if (!cancelled) setOriginalUrl('')
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [showOriginal, selected, result])
 
   const doRun = async () => {
     if (!file) return
     setRunning(true)
     setError('')
     setResult(null)
-    revokeOriginals(originalPages)
-    setOriginalPages([])
+    revokeOriginals()
     setProgress('Reading PDF...')
+    const controller = new AbortController()
+    abortRef.current = controller
     try {
       const bytes = await readBytes(file)
-      const converted = await convertPdfToDocx(bytes, { ocr, pageBreak, overrides }, setProgress)
-      // Render original pages for the side-by-side preview.
-      setProgress('Rendering original pages...')
-      const pdfjs = await loadPdfJs(new Uint8Array(bytes))
-      const originals: string[] = []
-      for (let p = 1; p <= pdfjs.numPages; p++) {
-        const blob = await renderPageToBlob(pdfjs, p, 1.3, 'image/png')
-        originals.push(URL.createObjectURL(blob))
-      }
-      setOriginalPages(originals)
+      pdfBytesRef.current = new Uint8Array(bytes)
+      const converted = await convertPdfToDocx(
+        bytes,
+        { ocr, ocrLang, pageBreak, overrides, signal: controller.signal },
+        setProgress,
+      )
       setResult(converted)
       setSelected(0)
       setProgress('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(
+        controller.signal.aborted
+          ? 'Cancelled.'
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      )
     } finally {
       setRunning(false)
       setProgress('')
@@ -97,7 +144,7 @@ export default function PdfToDocxTool() {
 
   const download = () => {
     if (!result || !file) return
-    const name = (file.name.replace(/\.pdf$/i, '') || 'document') + '.docx'
+    const name = outputBaseName(file.name, 'document') + '.docx'
     downloadBytes(result.docx, name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
   }
 
@@ -121,6 +168,33 @@ export default function PdfToDocxTool() {
               <span>
                 <strong className="text-charcoal">OCR scanned pages</strong>
                 <span className="block text-slate">Recognise text inside images. Slower, only runs on pages with no text layer.</span>
+                {ocr && (
+                  <span className="mt-2 block" onClick={(e) => e.preventDefault()}>
+                    <span className="mr-2 text-slate">Language</span>
+                    <select
+                      className="rounded-lg border border-taupe bg-lifted px-2 py-1 text-sm text-charcoal"
+                      value={ocrLang}
+                      onChange={(e) => setOcrLang(e.target.value)}
+                      aria-label="OCR language"
+                    >
+                      <option value="eng">English</option>
+                      <option value="msa">Malay</option>
+                      <option value="ind">Indonesian</option>
+                      <option value="spa">Spanish</option>
+                      <option value="fra">French</option>
+                      <option value="deu">German</option>
+                      <option value="por">Portuguese</option>
+                      <option value="ita">Italian</option>
+                      <option value="nld">Dutch</option>
+                      <option value="chi_sim">Chinese (Simplified)</option>
+                      <option value="jpn">Japanese</option>
+                      <option value="kor">Korean</option>
+                      <option value="ara">Arabic</option>
+                      <option value="hin">Hindi</option>
+                      <option value="rus">Russian</option>
+                    </select>
+                  </span>
+                )}
               </span>
             </label>
             <label className="flex items-start gap-2 rounded-xl border border-taupe bg-lifted p-3 text-sm text-charcoal">
@@ -133,20 +207,27 @@ export default function PdfToDocxTool() {
           </div>
           <p className="text-sm text-slate">
             Each page is analysed on its own. Text pages become editable Word content (formatting, tables, images preserved).
-            Scanned pages get OCR text over the page image. Nothing is uploaded: files stay in your browser.
+            Scanned pages become editable OCR text (the page image is not retained on OCR pages; choose the Image strategy per page to keep it). Links are carried over; comments and vector diagrams are flagged in the result notes when they cannot be reproduced. Nothing is uploaded: files stay in your browser.
           </p>
           {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
           {error && <ErrorNote message={error} />}
-          <Button onClick={doRun} loading={running}>
-            <FileText className="h-4 w-4" /> Convert &amp; preview
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={doRun} loading={running}>
+              <FileText className="h-4 w-4" /> Convert &amp; preview
+            </Button>
+            {running && (
+              <Button variant="ghost" onClick={() => abortRef.current?.abort()}>
+                Cancel
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-5">
           {/* Summary bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-taupe bg-lifted p-4">
             <div className="min-w-0">
-              <p className="font-semibold text-ink">{file.name.replace(/\.pdf$/i, '')}.docx</p>
+              <p className="font-semibold text-ink">{outputBaseName(file.name, 'document')}.docx</p>
               <p className="text-sm text-slate">
                 {formatBytes(result.docx.length)} · {result.previews.length} pages · {editableCount} editable
                 {fallbackCount > 0 ? ` · ${fallbackCount} image/OCR` : ''}
@@ -210,6 +291,10 @@ export default function PdfToDocxTool() {
             </div>
           )}
 
+          <p className="text-xs text-slate">
+            The reconstructed preview applies Word-like margins and widths, but exact pagination depends on
+            Word's font metrics and may differ slightly.
+          </p>
           {/* Side-by-side preview */}
           {current && (
             <div className="space-y-3">
@@ -247,7 +332,7 @@ export default function PdfToDocxTool() {
               <div ref={viewerRef} className="overflow-auto rounded-2xl border border-taupe bg-bone p-4">
                 {showOriginal ? (
                   <img
-                    src={originalPages[selected]}
+                    src={originalUrl}
                     alt={`Original page ${current.page}`}
                     className="mx-auto max-w-full rounded-lg border border-taupe"
                   />

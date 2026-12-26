@@ -52,6 +52,10 @@ const PATHS: Record<string, ReactNode> = {
   unlock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.7-1.5" /><path d="M12 15v2" /></>),
 }
 
+/** Every icon name that exists; registry integrity tests assert each tool
+ *  id has one, since Home renders ToolIcon by id. */
+export const TOOL_ICON_NAMES = Object.keys(PATHS)
+
 export function ToolIcon({ name, className }: { name: string; className?: string }) {
   const node = PATHS[name] ?? PATHS['pdf-to-text']
   return (

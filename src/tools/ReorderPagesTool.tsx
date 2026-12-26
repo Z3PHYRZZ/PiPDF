@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { useThumbnails } from '../components/PageSelector'
+import { useThumbnails, thumbnailsExpected } from '../components/PageSelector'
 import { runPdfTask } from '../lib/workerClient'
 import { readBytes } from '../lib/pdf'
 
@@ -18,7 +18,7 @@ export default function ReorderPagesTool() {
 
   // Sync order to thumbnails when they load. While loading, order derives
   // from numPages so Save can never act on a partial page list.
-  const loaded = numPages > 0 && thumbs.length === numPages
+  const loaded = numPages > 0 && thumbs.length >= thumbnailsExpected(numPages)
   const current = order.length === numPages ? order : Array.from({ length: numPages }, (_, i) => i + 1)
 
   const move = (i: number, dir: -1 | 1) => {

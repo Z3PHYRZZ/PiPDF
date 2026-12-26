@@ -35,6 +35,7 @@ export default function PosterTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
+      if (!ready) throw new Error('Pages are still loading — wait a moment and try again.')
       const pages = selected.size ? [...selected].sort((a, b) => a - b) : Array.from({ length: numPages }, (_, i) => i + 1)
       if (!pages.length) throw new Error('No pages to tile.')
       const [tilesX, tilesY] = grid()
@@ -96,7 +97,7 @@ export default function PosterTool() {
             <input type="range" min={0} max={40} value={overlap} onChange={(e) => setOverlap(Number(e.target.value))} className="w-full" />
           </Field>
           {error && <ErrorNote message={error} />}
-          <Button onClick={doRun} loading={running}>
+          <Button onClick={doRun} loading={running} disabled={!ready}>
             Create poster sheets
           </Button>
         </div>

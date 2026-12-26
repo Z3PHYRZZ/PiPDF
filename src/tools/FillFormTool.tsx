@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { FileText, Download } from 'lucide-react'
-import { Dropzone, FileChips, Button, ErrorNote, Field, inputCls } from '../components/ui'
+import { Dropzone, FileChips, Button, ErrorNote, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { readBytes, loadPdfLib, downloadBytes } from '../lib/pdf'
+import { readBytes, loadPdfLib } from '../lib/pdf'
 
 type FieldInfo = {
   name: string

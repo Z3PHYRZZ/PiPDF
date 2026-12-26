@@ -2,14 +2,19 @@ import type { ComponentType } from 'react'
 
 export type ToolCategory = 'Organize' | 'Optimize' | 'Convert' | 'Edit' | 'Security'
 
+export type ToolInputKind = 'pdf' | 'image' | 'office' | 'text'
+
 export type ToolMeta = {
   id: string
   name: string
   description: string
   category: ToolCategory
-  icon: string
+  /** Input contract (M12): what the tool accepts. Home routing targets and
+   *  registry integrity tests derive from this instead of re-deriving kinds
+   *  by hand. The icon is the tool id itself (ToolIcon PATHS), so there is
+   *  no separate icon field to drift out of sync. */
+  accepts: ToolInputKind[]
   component: () => Promise<{ default: ComponentType }>
-  disabled?: string
 }
 
 export const tools: ToolMeta[] = [
@@ -18,7 +23,7 @@ export const tools: ToolMeta[] = [
     name: 'Merge PDF',
     description: 'Combine multiple PDFs into one, in your order.',
     category: 'Organize',
-    icon: 'merge',
+    accepts: ['pdf'],
     component: () => import('./MergeTool'),
   },
   {
@@ -26,7 +31,7 @@ export const tools: ToolMeta[] = [
     name: 'Split PDF',
     description: 'Split one PDF into ranges, every N pages, or single pages.',
     category: 'Organize',
-    icon: 'split',
+    accepts: ['pdf'],
     component: () => import('./SplitTool'),
   },
   {
@@ -34,7 +39,7 @@ export const tools: ToolMeta[] = [
     name: 'Remove Pages',
     description: 'Delete pages you pick from a PDF.',
     category: 'Organize',
-    icon: 'remove-pages',
+    accepts: ['pdf'],
     component: () => import('./RemovePagesTool'),
   },
   {
@@ -42,7 +47,7 @@ export const tools: ToolMeta[] = [
     name: 'Extract Pages',
     description: 'Keep only the pages you select.',
     category: 'Organize',
-    icon: 'extract-pages',
+    accepts: ['pdf'],
     component: () => import('./ExtractPagesTool'),
   },
   {
@@ -50,7 +55,7 @@ export const tools: ToolMeta[] = [
     name: 'Reorder Pages',
     description: 'Drag thumbnails into a new page order.',
     category: 'Organize',
-    icon: 'reorder-pages',
+    accepts: ['pdf'],
     component: () => import('./ReorderPagesTool'),
   },
   {
@@ -58,7 +63,7 @@ export const tools: ToolMeta[] = [
     name: 'Rotate PDF',
     description: 'Turn pages 90, 180 or 270 degrees.',
     category: 'Organize',
-    icon: 'rotate',
+    accepts: ['pdf'],
     component: () => import('./RotateTool'),
   },
   {
@@ -66,7 +71,7 @@ export const tools: ToolMeta[] = [
     name: 'Crop PDF',
     description: 'Crop margins by drawing a box on the first page.',
     category: 'Organize',
-    icon: 'crop',
+    accepts: ['pdf'],
     component: () => import('./CropTool'),
   },
   {
@@ -74,7 +79,7 @@ export const tools: ToolMeta[] = [
     name: 'Booklet Creator',
     description: 'Impose pages for double-sided folding and stapling.',
     category: 'Organize',
-    icon: 'booklet',
+    accepts: ['pdf'],
     component: () => import('./BookletTool'),
   },
   {
@@ -82,7 +87,7 @@ export const tools: ToolMeta[] = [
     name: 'Poster PDF',
     description: 'Tile pages across multiple sheets for gluing.',
     category: 'Organize',
-    icon: 'pdf-to-pptx',
+    accepts: ['pdf'],
     component: () => import('./PosterTool'),
   },
   {
@@ -90,7 +95,7 @@ export const tools: ToolMeta[] = [
     name: 'N-Up Pages',
     description: 'Put 2, 4, 6 or 9 pages on one sheet.',
     category: 'Organize',
-    icon: 'nup',
+    accepts: ['pdf'],
     component: () => import('./NUpTool'),
   },
   {
@@ -98,7 +103,7 @@ export const tools: ToolMeta[] = [
     name: 'Compress PDF',
     description: 'Shrink file size by re-encoding pages as images.',
     category: 'Optimize',
-    icon: 'compress',
+    accepts: ['pdf'],
     component: () => import('./CompressTool'),
   },
   {
@@ -106,7 +111,7 @@ export const tools: ToolMeta[] = [
     name: 'Flatten PDF',
     description: 'Bake form fields and make them permanent.',
     category: 'Optimize',
-    icon: 'layers-collapse',
+    accepts: ['pdf'],
     component: () => import('./FlattenTool'),
   },
   {
@@ -114,7 +119,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to Grayscale',
     description: 'Convert every page to black and white.',
     category: 'Optimize',
-    icon: 'half-contrast',
+    accepts: ['pdf'],
     component: () => import('./GrayscaleTool'),
   },
   {
@@ -122,7 +127,7 @@ export const tools: ToolMeta[] = [
     name: 'Images to PDF',
     description: 'Turn JPG, PNG or WebP images into a PDF.',
     category: 'Convert',
-    icon: 'img-to-pdf',
+    accepts: ['image'],
     component: () => import('./ImagesToPdfTool'),
   },
   {
@@ -130,7 +135,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to Images',
     description: 'Render each page as JPG, PNG or WebP.',
     category: 'Convert',
-    icon: 'pdf-to-images',
+    accepts: ['pdf'],
     component: () => import('./PdfToImagesTool'),
   },
   {
@@ -138,7 +143,7 @@ export const tools: ToolMeta[] = [
     name: 'Extract Images',
     description: 'Pull embedded images out of a PDF at native size.',
     category: 'Convert',
-    icon: 'extract-images',
+    accepts: ['pdf'],
     component: () => import('./ExtractImagesTool'),
   },
   {
@@ -146,7 +151,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to Word',
     description: 'Convert to an editable .docx with real paragraphs.',
     category: 'Convert',
-    icon: 'pdf-to-docx',
+    accepts: ['pdf'],
     component: () => import('./PdfToDocxTool'),
   },
   {
@@ -154,7 +159,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to PowerPoint',
     description: 'Turn PDF pages into .pptx slides.',
     category: 'Convert',
-    icon: 'pdf-to-pptx',
+    accepts: ['pdf'],
     component: () => import('./PdfToPptxTool'),
   },
   {
@@ -162,7 +167,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to Markdown',
     description: 'Convert to Markdown with headings inferred from font size.',
     category: 'Convert',
-    icon: 'pdf-to-markdown',
+    accepts: ['pdf'],
     component: () => import('./PdfToMarkdownTool'),
   },
   {
@@ -170,7 +175,7 @@ export const tools: ToolMeta[] = [
     name: 'Markdown to PDF',
     description: 'Turn Markdown into a clean PDF.',
     category: 'Convert',
-    icon: 'pdf-to-text',
+    accepts: ['text'],
     component: () => import('./MarkdownToPdfTool'),
   },
   {
@@ -178,7 +183,7 @@ export const tools: ToolMeta[] = [
     name: 'Office to PDF',
     description: 'Convert Word, Excel and PowerPoint files to PDF, several at once.',
     category: 'Convert',
-    icon: 'office-to-pdf',
+    accepts: ['office'],
     component: () => import('./OfficeToPdfTool'),
   },
   {
@@ -186,7 +191,7 @@ export const tools: ToolMeta[] = [
     name: 'PDF to Text',
     description: 'Extract all text from a PDF to a .txt file.',
     category: 'Convert',
-    icon: 'pdf-to-text',
+    accepts: ['pdf'],
     component: () => import('./PdfToTextTool'),
   },
   {
@@ -194,7 +199,7 @@ export const tools: ToolMeta[] = [
     name: 'Fill PDF Form',
     description: 'Fill existing form fields and flatten them.',
     category: 'Edit',
-    icon: 'fill-form',
+    accepts: ['pdf'],
     component: () => import('./FillFormTool'),
   },
   {
@@ -202,7 +207,7 @@ export const tools: ToolMeta[] = [
     name: 'Create PDF Form',
     description: 'Add text fields, checkboxes, radios and dropdowns.',
     category: 'Edit',
-    icon: 'fill-form',
+    accepts: ['pdf'],
     component: () => import('./CreateFormTool'),
   },
   {
@@ -210,7 +215,7 @@ export const tools: ToolMeta[] = [
     name: 'Annotate PDF',
     description: 'Highlight, underline, draw and add text notes.',
     category: 'Edit',
-    icon: 'annotate',
+    accepts: ['pdf'],
     component: () => import('./AnnotateTool'),
   },
   {
@@ -218,7 +223,7 @@ export const tools: ToolMeta[] = [
     name: 'Sign PDF',
     description: 'Draw or upload a signature and place it.',
     category: 'Edit',
-    icon: 'sign',
+    accepts: ['pdf'],
     component: () => import('./SignTool'),
   },
   {
@@ -226,7 +231,7 @@ export const tools: ToolMeta[] = [
     name: 'Bates Numbering',
     description: 'Sequential legal-style numbers on every page.',
     category: 'Edit',
-    icon: 'bates',
+    accepts: ['pdf'],
     component: () => import('./BatesTool'),
   },
   {
@@ -234,7 +239,7 @@ export const tools: ToolMeta[] = [
     name: 'Scan to PDF',
     description: 'Capture pages with your camera and clean them up.',
     category: 'Convert',
-    icon: 'scan',
+    accepts: ['image'],
     component: () => import('./ScanTool'),
   },
   {
@@ -242,7 +247,7 @@ export const tools: ToolMeta[] = [
     name: 'OCR PDF',
     description: 'Make scanned pages searchable (English, Malay, more).',
     category: 'Convert',
-    icon: 'scan-text',
+    accepts: ['pdf'],
     component: () => import('./OcrTool'),
   },
   {
@@ -250,7 +255,7 @@ export const tools: ToolMeta[] = [
     name: 'Add Watermark',
     description: 'Stamp text or an image across pages.',
     category: 'Edit',
-    icon: 'watermark',
+    accepts: ['pdf'],
     component: () => import('./WatermarkTool'),
   },
   {
@@ -258,7 +263,7 @@ export const tools: ToolMeta[] = [
     name: 'Page Numbers',
     description: 'Add page numbers in any position and format.',
     category: 'Edit',
-    icon: 'page-numbers',
+    accepts: ['pdf'],
     component: () => import('./PageNumbersTool'),
   },
   {
@@ -266,7 +271,7 @@ export const tools: ToolMeta[] = [
     name: 'Add Table of Contents',
     description: 'Insert a contents page listing chapters.',
     category: 'Edit',
-    icon: 'toc',
+    accepts: ['pdf'],
     component: () => import('./TocTool'),
   },
   {
@@ -274,7 +279,7 @@ export const tools: ToolMeta[] = [
     name: 'Compare PDFs',
     description: 'Text-level diff between two PDFs.',
     category: 'Edit',
-    icon: 'compare',
+    accepts: ['pdf'],
     component: () => import('./CompareTool'),
   },
   {
@@ -282,7 +287,7 @@ export const tools: ToolMeta[] = [
     name: 'Redact PDF',
     description: 'Permanently delete text, with a verification pass.',
     category: 'Security',
-    icon: 'redact',
+    accepts: ['pdf'],
     component: () => import('./RedactTool'),
   },
   {
@@ -290,7 +295,7 @@ export const tools: ToolMeta[] = [
     name: 'Sanitize PDF',
     description: 'Strip metadata, annotations, scripts and attachments.',
     category: 'Security',
-    icon: 'sanitize',
+    accepts: ['pdf'],
     component: () => import('./SanitizeTool'),
   },
   {
@@ -298,7 +303,7 @@ export const tools: ToolMeta[] = [
     name: 'Repair PDF',
     description: 'Rewrite a damaged PDF to rebuild its structure.',
     category: 'Optimize',
-    icon: 'wrench-page',
+    accepts: ['pdf'],
     component: () => import('./RepairTool'),
   },
   {
@@ -306,7 +311,7 @@ export const tools: ToolMeta[] = [
     name: 'Edit Metadata',
     description: 'Change title, author, subject and keywords.',
     category: 'Edit',
-    icon: 'metadata',
+    accepts: ['pdf'],
     component: () => import('./MetadataTool'),
   },
   {
@@ -314,7 +319,7 @@ export const tools: ToolMeta[] = [
     name: 'Protect PDF',
     description: 'Add a password (AES-256 via qpdf WASM).',
     category: 'Security',
-    icon: 'protect',
+    accepts: ['pdf'],
     component: () => import('./ProtectTool'),
   },
   {
@@ -322,7 +327,7 @@ export const tools: ToolMeta[] = [
     name: 'Unlock PDF',
     description: 'Remove a known password from a PDF.',
     category: 'Security',
-    icon: 'unlock',
+    accepts: ['pdf'],
     component: () => import('./UnlockTool'),
   },
 ]

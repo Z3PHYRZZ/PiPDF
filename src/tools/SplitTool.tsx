@@ -3,8 +3,8 @@ import { FileText } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { splitGroups } from '../lib/workerClient'
-import { readBytes, parseRanges } from '../lib/pdf'
-import { zipAndDownload } from '../lib/zip'
+import { readBytes, parseSplitGroups, outputName, pageRangeLabel } from '../lib/pdf'
+import { zipEntries } from '../lib/zip'
 import { useThumbnails } from '../components/PageSelector'
 
 export default function SplitTool() {
@@ -15,6 +15,7 @@ export default function SplitTool() {
   const { numPages, error: thumbError } = useThumbnails(file)
   const { running, error, result, run, reset } = useToolRun()
 
+  const parsed = mode === 'ranges' && numPages > 0 ? parseSplitGroups(ranges, numPages) : null
   const groupsOf = (): number[][] => {
     if (mode === 'single') return Array.from({ length: numPages }, (_, i) => [i + 1])
     if (mode === 'every') {
@@ -24,37 +25,35 @@ export default function SplitTool() {
       }
       return out
     }
-    // Each comma-separated range is its own output part. "1-2,3-4" must
-    // produce two parts, so ranges are parsed individually, not flattened
-    // and re-grouped by adjacency.
-    const groups: number[][] = []
-    for (const part of ranges.split(',').map((x) => x.trim()).filter(Boolean)) {
-      const pages = parseRanges(part, numPages)
-      if (pages.length) groups.push(pages)
-    }
-    return groups.filter((g) => g.length)
+    return parsed?.groups ?? []
   }
 
   const doRun = () =>
-    run(async (setProgress) => {
+    run(async (setProgress, signal) => {
       if (!file) throw new Error('Choose a PDF first.')
       const groups = groupsOf()
       if (!groups.length) throw new Error('Enter a valid page range, e.g. 1-3,5.')
       setProgress('Splitting...')
       const bytes = await readBytes(file)
-      const parts = await splitGroups(bytes, groups)
+      const parts = await splitGroups(bytes, groups, signal)
+      const ignored = parsed?.rejected.length
+        ? ` Ignored: ${parsed.rejected.join('; ')}.`
+        : ''
       if (parts.length === 1) {
-        return { filename: 'split.pdf', bytes: parts[0] }
+        return {
+          filename: outputName(file.name, pageRangeLabel(groups[0])),
+          bytes: parts[0],
+          note: ignored.trim() || undefined,
+        }
       }
-      const zipBlob = await zipAndDownload(
-        parts.map((b, i) => ({ name: `part-${i + 1}.pdf`, data: b })),
-        'split-parts.zip',
+      const zipBlob = await zipEntries(
+        parts.map((b, i) => ({ name: outputName(file.name, pageRangeLabel(groups[i])), data: b })),
       )
       return {
-        filename: 'split-parts.zip',
+        filename: outputName(file.name, 'split-parts', 'zip'),
         bytes: null,
         blob: zipBlob,
-        note: `${parts.length} parts downloaded as a ZIP.`,
+        note: `${parts.length} parts packed in a ZIP, ready to download.${ignored}`,
       }
     })
 
@@ -93,6 +92,11 @@ export default function SplitTool() {
                         placeholder={`1-3, 5  (this file has ${numPages} pages)`}
                       />
                     </Field>
+                  )}
+                  {mode === 'ranges' && parsed && parsed.rejected.length > 0 && (
+                    <p className="text-sm text-clay" role="alert">
+                      {parsed.rejected.join('; ')} — those parts will not be created.
+                    </p>
                   )}
                   {mode === 'every' && (
                     <Field label="Pages per part">

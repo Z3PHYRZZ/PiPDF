@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Eraser, Download, Upload } from 'lucide-react'
-import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented, inputCls } from '../components/ui'
+import { Eraser, Download } from 'lucide-react'
+import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented, ValidatedFileInput, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { readBytes, loadPdfJs, loadPdfLib, renderPageToCanvas } from '../lib/pdf'
+import { readBytes, loadPdfJs, loadPdfLib, renderPageToCanvas, embedImageBytes } from '../lib/pdf'
+import { describeError } from '../lib/errors'
 
 type Placement = { page: number; x: number; y: number; w: number }
 
@@ -26,14 +27,17 @@ export default function SignTool() {
     if (!file) return
     let cancelled = false
     ;(async () => {
+      let doc: Awaited<ReturnType<typeof loadPdfJs>> | null = null
       try {
         const bytes = await readBytes(file)
-        const doc = await loadPdfJs(bytes)
-        setNumPages(doc.numPages)
+        doc = await loadPdfJs(bytes)
+        if (!cancelled) setNumPages(doc.numPages)
         const canvas = await renderPageToCanvas(doc, Math.min(page, doc.numPages), 1.2)
         if (!cancelled) setPreview(canvas.toDataURL('image/jpeg', 0.85))
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e))
+        if (!cancelled) setError(describeError(e))
+      } finally {
+        await doc?.destroy().catch(() => {})
       }
     })()
     return () => {
@@ -115,12 +119,7 @@ export default function SignTool() {
       const pg = doc.getPages()[placement.page - 1]
       if (!pg) throw new Error('Page not found.')
       const { width: W, height: H } = pg.getSize()
-      let img
-      try {
-        img = await doc.embedPng(bytes)
-      } catch {
-        img = await doc.embedJpg(bytes)
-      }
+      const img = await embedImageBytes(doc, bytes, 'signature image')
       const w = placement.w * W
       const h = (img.height / img.width) * w
       pg.drawImage(img, {
@@ -143,7 +142,7 @@ export default function SignTool() {
             <Dropzone accept="application/pdf" multiple={false} onFiles={(f) => setFile(f[0])} />
           ) : (
             <>
-              <FileChips files={[file]} onClear={() => setFile(null)} />
+              <FileChips files={[file]} onClear={() => { setFile(null); setPreview(''); setPlacement(null); setPage(1); setNumPages(1) }} />
               <Segmented
                 value={mode}
                 onChange={setMode}
@@ -181,12 +180,7 @@ export default function SignTool() {
                 </div>
               ) : (
                 <Field label="Signature image (PNG with transparency preferred)">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    className={inputCls}
-                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-                  />
+                  <ValidatedFileInput accept="image/png,image/jpeg" file={imageFile} onFile={setImageFile} />
                 </Field>
               )}
 

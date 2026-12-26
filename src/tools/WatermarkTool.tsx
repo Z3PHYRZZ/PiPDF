@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented, inputCls } from '../components/ui'
+import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented, ValidatedFileInput, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { runPdfTask } from '../lib/workerClient'
 import { readBytes } from '../lib/pdf'
@@ -103,12 +103,7 @@ export default function WatermarkTool() {
                 </div>
               ) : (
                 <Field label="Watermark image (PNG or JPG)">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    className={inputCls}
-                    onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-                  />
+                  <ValidatedFileInput accept="image/png,image/jpeg" file={image} onFile={setImage} />
                 </Field>
               )}
               <div className="grid gap-4 sm:grid-cols-2">

@@ -1,36 +1,35 @@
-
 import { describe, expect, it } from 'vitest'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { runWorkerTask } from '../workers/pdfWorker'
 
-async function makePdf(pages: number): Promise<Uint8Array> {
+// Exercises the shipped worker reorder task (M19) with distinct page sizes
+// so the resulting order is observable, not just the page count.
+async function makePdf(widths: number[]): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
-  for (let i = 1; i <= pages; i++) {
-    const p = doc.addPage([200, 100])
-    p.drawText(`Page ${i}`, { x: 20, y: 50, size: 14, font })
-  }
-  return await doc.save()
+  widths.forEach((w, i) => {
+    const page = doc.addPage([w, 100])
+    page.drawText(`Page ${i + 1}`, { x: 10, y: 50, size: 12, font })
+  })
+  const bytes = await doc.save()
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 }
 
-describe('reorder worker keeps all pages in the given order', () => {
+describe('worker reorder task', () => {
   it('reverses 5 pages and drops none', async () => {
-    const src = await PDFDocument.load(await makePdf(5))
-    const order = [5, 4, 3, 2, 1]
-    const out = await PDFDocument.create()
-    const copied = await out.copyPages(src, order.map((p) => p - 1))
-    copied.forEach((p) => out.addPage(p))
-    const saved = await out.save()
-    const check = await PDFDocument.load(saved)
-    expect(check.getPageCount()).toBe(5)
+    const out = (await runWorkerTask({
+      type: 'reorderPages',
+      file: await makePdf([100, 200, 300, 400, 500]),
+      order: [5, 4, 3, 2, 1],
+    })) as Uint8Array
+    const doc = await PDFDocument.load(out)
+    expect(doc.getPageCount()).toBe(5)
+    expect(doc.getPages().map((p) => p.getWidth())).toEqual([500, 400, 300, 200, 100])
   })
-  it('partial order (thumbnails still loading) cannot happen: order length equals page count', async () => {
-    // The UI gates Save on numPages; the worker contract is order.length ===
-    // src.getPageCount(). A short order would drop pages.
-    const src = await PDFDocument.load(await makePdf(5))
-    const out = await PDFDocument.create()
-    const order = [1, 2] // what a partial thumbnail list would produce
-    const copied = await out.copyPages(src, order.map((p) => p - 1))
-    copied.forEach((p) => out.addPage(p))
-    expect(out.getPageCount()).toBe(2) // documents WHY the UI gate matters
+
+  it('rejects out-of-range pages instead of producing nonsense (L5)', async () => {
+    await expect(
+      runWorkerTask({ type: 'reorderPages', file: await makePdf([100, 200]), order: [1, 7] }),
+    ).rejects.toThrow(/between 1 and 2/)
   })
 })

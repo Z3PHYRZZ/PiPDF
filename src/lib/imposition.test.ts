@@ -1,27 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib'
 import { sanitizePdf } from './sanitize'
-import { nup, poster } from '../workers/pdfWorker'
-
-export function bookletOrder(total: number, perSheet: 2 | 4): number[][] {
-  // 2-up needs a multiple of 4 pages; 4-up prints two 2-up sides per sheet, so
-  // it needs a multiple of 8.
-  const slots = perSheet === 2 ? 4 : 8
-  const padded = total + ((slots - (total % slots)) % slots)
-  // Saddle-stitch sides: sheet i front is [last-2i, first+2i], back is the
-  // mirror pair.
-  const sides: number[][] = []
-  for (let i = 0; i < padded / 4; i++) {
-    sides.push([padded - 2 * i, 1 + 2 * i], [2 + 2 * i, padded - 1 - 2 * i])
-  }
-  if (perSheet === 2) return sides
-  // 4-up: two consecutive 2-up sides share one sheet, to be cut in half.
-  const sheets: number[][] = []
-  for (let i = 0; i < sides.length; i += 2) {
-    sheets.push([...sides[i], ...(sides[i + 1] ?? [])])
-  }
-  return sheets
-}
+import { bookletOrder, nup, poster } from '../workers/pdfWorker'
 
 describe('booklet imposition', () => {
   it('pads 6 pages to 8 slots and produces 4 two-up sides', () => {
