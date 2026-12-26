@@ -1,6 +1,6 @@
 # PiPDF
 
-Client-side PDF tool app: 38 tools, Vite + React + TS, everything in the browser, no backend. Deliverable is the static bundle in `dist/` (Vercel).
+Client-side PDF tool app: 39 tools, Vite + React + TS, everything in the browser, no backend. Deliverable is the static bundle in `dist/` (Vercel).
 
 ## Where things live
 

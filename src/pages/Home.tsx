@@ -26,12 +26,13 @@ export function Home() {
         </p>
         <div className="mx-auto mt-8 max-w-2xl">
           <Dropzone
-            accept="application/pdf,image/*"
+            accept="application/pdf,image/*,.docx,.pptx,.xlsx"
             multiple
-            hint="Drop a PDF here to see the tools that fit it"
+            hint="Drop a PDF, image or Office file to see the tools that fit it"
             onFiles={(files) => {
               const isPdf = files.every((f) => f.type === 'application/pdf' || f.name.endsWith('.pdf'))
-              navigate(`/tool/${isPdf ? (files.length > 1 ? 'merge' : 'split') : 'img-to-pdf'}`)
+              const isOffice = files.every((f) => /\.(docx|pptx|xlsx)$/i.test(f.name))
+              navigate(`/tool/${isPdf ? (files.length > 1 ? 'merge' : 'split') : isOffice ? 'office-to-pdf' : 'img-to-pdf'}`)
             }}
           />
         </div>

@@ -7,7 +7,7 @@ The app is a registry-driven tool suite. One manifest drives the home grid, cate
 | Object | Path | What it is |
 |---|---|---|
 | Tool registry | `src/tools/registry.ts` | the manifest: id, name, category, lazy component loader. Single source of truth for the tool list |
-| Tool component | `src/tools/<Name>Tool.tsx` | one per tool (38). Options UI + run call + result card |
+| Tool component | `src/tools/<Name>Tool.tsx` | one per tool (39). Options UI + run call + result card |
 | Tool shell | `src/components/ToolShell.tsx` | standard run/error/result state (`useToolRun`), download card |
 | UI primitives | `src/components/ui.tsx` | Dropzone, Button, Field, Segmented |
 | Page selector | `src/components/PageSelector.tsx` | thumbnail page picker shared by page-oriented tools |
@@ -20,6 +20,7 @@ The app is a registry-driven tool suite. One manifest drives the home grid, cate
 | text extraction | `src/lib/textExtract.ts` | pdf.js runs → lines → paragraphs → headings |
 | markdown pair | `src/lib/pdfToMarkdown.ts`, `src/lib/markdownToPdf.ts` | PDF↔MD converters |
 | docx pipeline | `src/lib/docx/` | extract → analyze → layout → tables → build → preview → convert |
+| office pipeline | `src/lib/office/` | OOXML → PDF: XML parser, zip/rels helpers, rich-text wrap, docx/pptx/xlsx converters, merge |
 | imposition | `src/lib/imposition.test.ts` | booklet/poster/n-up geometry + tests |
 
 ## Processes
@@ -39,6 +40,7 @@ The app is a registry-driven tool suite. One manifest drives the home grid, cate
 | `src/workers/pdfWorker.ts` task types | `src/lib/workerClient.ts`, every tool using that task |
 | `src/lib/textExtract.ts` heuristics | PDF-to-Word, PDF-to-Markdown |
 | `src/lib/docx/*` | `PdfToDocxTool.tsx` preview and output |
+| `src/lib/office/*` | `OfficeToPdfTool.tsx` only (lazy chunk; no other tool imports it) |
 | `src/lib/redact.ts` | Redact tool only; keep the verify pass |
 | `src/lib/pdf.ts` | every tool's download/render path |
 | `vite.config.ts` build target | mupdf lazy chunk (top-level await needs `es2022`) |

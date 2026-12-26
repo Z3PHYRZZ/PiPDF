@@ -174,6 +174,14 @@ export const tools: ToolMeta[] = [
     component: () => import('./MarkdownToPdfTool'),
   },
   {
+    id: 'office-to-pdf',
+    name: 'Office to PDF',
+    description: 'Convert Word, Excel and PowerPoint files to PDF, several at once.',
+    category: 'Convert',
+    icon: 'office-to-pdf',
+    component: () => import('./OfficeToPdfTool'),
+  },
+  {
     id: 'pdf-to-text',
     name: 'PDF to Text',
     description: 'Extract all text from a PDF to a .txt file.',

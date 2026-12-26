@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/* Custom icon set for PiPDF tools: 38 distinct 24x24 stroke marks, one per
+/* Custom icon set for PiPDF tools: 39 distinct 24x24 stroke marks, one per
    tool, each drawn from the tool's actual action. Replaces the single-library
    Lucide look (antislop R-04). stroke=1.6, round caps, currentColor. */
 export type ToolIconName = keyof typeof PATHS
@@ -29,6 +29,7 @@ const PATHS: Record<string, ReactNode> = {
   'pdf-to-pptx': (<><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M9 15v-4h3a1.5 1.5 0 0 1 0 3H9" /></>),
   'pdf-to-markdown': (<><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M8 16v-4l2 2 2-2v4" /><path d="M15 12v4M15 14l1.5-1.5" /></>),
   'markdown-to-pdf': (<><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M8 12v4l2-2 2 2v-4" /><path d="M15 12l1.5 1.5L15 15" /></>),
+  'office-to-pdf': (<><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M8 12h4v4H8z" /><path d="M14 12h3M14 14h3M14 16h3" /></>),
   'pdf-to-text': (<><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M8 11h8M8 14h8M8 17h5" /></>),
   scan: (<><path d="M4 8V5a1 1 0 0 1 1-1h3" /><path d="M16 4h3a1 1 0 0 1 1 1v3" /><path d="M20 16v3a1 1 0 0 1-1 1h-3" /><path d="M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M4 12h16" /></>),
   'ocr': (<><path d="M4 8V5a1 1 0 0 1 1-1h3" /><path d="M16 4h3a1 1 0 0 1 1 1v3" /><path d="M20 16v3a1 1 0 0 1-1 1h-3" /><path d="M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M8 10h8M8 13h6" /></>),

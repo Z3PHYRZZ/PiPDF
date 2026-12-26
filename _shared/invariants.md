@@ -1,6 +1,6 @@
 # PiPDF invariants — do not regress
 
-Hard-won facts from building the 38 tools. Every one was a real bug or a deliberate design decision. If your change touches one of these areas, re-read the section and keep the behaviour. Source of truth: this file; historical detail in `docs/plans/` and git log.
+Hard-won facts from building the 39 tools. Every one was a real bug or a deliberate design decision. If your change touches one of these areas, re-read the section and keep the behaviour. Source of truth: this file; historical detail in `docs/plans/` and git log.
 
 ## mupdf (redaction, docx pipeline)
 
@@ -35,7 +35,7 @@ Group pdf.js runs into lines by baseline (`|b.y - y| <= size * 0.5`); body size 
 
 ## Deliberate absences
 
-- **Office→PDF (Word/Excel/PPT to PDF) is deliberately absent**: needs a real layout engine. Do not add a half version.
+- **Office→PDF is an approximation, not a layout engine.** `src/lib/office/` rebuilds DOCX/XLSX/PPTX from OOXML with pdf-lib (spec: `docs/specs/2026-12-26-office-to-pdf.md`). All Office text must pass through `safeText()` (WinAnsi) before `drawText` or pdf-lib throws on unsupported code points. `wrapRuns` measures with real font metrics. pptx top-down EMU boxes convert to PDF bottom-up at draw time (`pageH - y`); get this wrong and text lands off-page. XLSX merged cells are only drawn when the merge sits fully inside the current page slice; formulas use cached values.
 - **AI Summarize was built and then removed on request.** Do not re-add without being asked.
 - **Redaction cannot match text inside scanned images** (run OCR first) or text drawn as vector outlines. Documented limit, not a bug.
 

@@ -6,7 +6,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 
 ## Tools
 
-38 tools across five categories.
+39 tools across five categories.
 
 **Organize**
 - Merge PDF: combine files in your order
@@ -33,6 +33,7 @@ Live: deployable as static files to any host. No backend, no database, no API ke
 - PDF to PowerPoint: build `.pptx` slides from page images, image plus text, or editable text
 - PDF to Markdown: convert to Markdown, with heading levels from font size
 - Markdown to PDF: render Markdown (headings, lists, code, quotes) to a clean PDF
+- Office to PDF: convert Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pptx`) files to PDF — drop several at once to combine them into one PDF or download separate PDFs as a ZIP
 - PDF to Text: extract the text layer to a `.txt` file
 - Scan to PDF: camera capture with contrast stretch, grey or black/white
 - OCR PDF: add a searchable invisible text layer, or export plain text
@@ -115,14 +116,14 @@ These are honest capability limits, not missing polish:
 - **Compression** re-encodes pages as JPEG, so text becomes raster. It cannot match Ghostscript for vector-preserving compression.
 - **Redaction** removes glyphs from the content stream via mupdf, then re-extracts all text from the result and refuses to deliver the file if any target term survived. It cannot match text inside scanned images (run OCR first) or text drawn as vector outlines. Keep your original until you have opened the output once.
 - **PDF to Word** rebuilds each page from the PDF's object model via mupdf: styled text spans (font, size, colour, bold, italic), editable tables (vector lattice grids with borders, shading and merged cells, plus borderless stream tables reconstructed from column alignment), embedded font programs (TrueType/OpenType embedded as `.odttf`), embedded images, Word-native columns, real page size/margins. Paragraphs infer alignment (left, centre, right, justify), indents (first-line and hanging), line spacing and vertical gaps. Pages whose text is drawn as vector outlines are detected and routed to OCR (or a page image) instead of being silently dropped. Scanned pages fall back to OCR or a page image, decided per page. **Preview** shows the reconstruction page-by-page with the original PDF beside it, so each page's strategy is inspectable before export.
-- **Word or PowerPoint to PDF**: the reverse direction needs a real layout engine (text shaping, pagination, fonts). A browser cannot reproduce Word's page layout faithfully, so this is not in the app rather than shipped broken.
+- **Office to PDF**: rebuilds Word, Excel and PowerPoint files from their XML contents rather than running Office's layout engine. Headings, paragraphs with inline styling, lists, tables (merged cells, header shading), images, page breaks, slide text/shapes and multi-sheet tables convert; complex layout (multi-column text, text boxes, headers/footers, charts, SmartArt, embedded objects) is simplified. Formulas use the cached value Excel saved. Text uses standard PDF fonts, so non-Latin scripts render as `?`.
 - **OCR** downloads language data (about 10-25 MB) on first use, then the browser caches it.
 ## Status
 - Phase 0: scaffold, manifest, worker infrastructure — done
 - Phase 1: 20 core tools, verified — done
 - Phase 2: 13 more tools, verified by unit tests covering imposition, forms, sanitize and numbering — done
 - Phase 3: PDF to Word, PDF to PowerPoint, and verified redaction — done
-- Deferred: Office to PDF (needs a layout engine)
+- Office to PDF: DOCX, XLSX and PPTX, single or batch (combined PDF or ZIP) — done
 - In flight: last 10-audit finding set (reorder, crop geometry, selection reset, OCR script gating, ink strokes, split ranges, PPTX layout, ZIP download, worker recovery, SPA fallback) plus button fixes and README cleanup — done
 See [docs/journal.md](docs/journal.md) for the current state and [CONTEXT.md](CONTEXT.md) for the system map.
 ## License

@@ -21,8 +21,9 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - [x] Verified: pdf-lib merge/reorder/crop/nup/watermark/metadata/toc round-trips; qpdf AES-256 encrypt+decrypt
 - [x] Phase 2: 13 tools added (fill form, create form, annotate, sign, booklet, poster, bates, compare, sanitize, repair, scan, OCR)
 - [x] Phase 3: PDF to Word, PDF to PowerPoint, verified redaction (mupdf-wasm), PDF to Markdown, Markdown to PDF. 38 tools total (AI Summarize removed on request)
+- [x] Office to PDF (DOCX, XLSX, PPTX) with batch combine / ZIP output — 39 tools total (2026-12-26)
 - [x] PDF-to-DOCX upgrade: tables, font embedding, paragraph flow, preview (2026-12-18)
-- Deliberately absent: Office→PDF (needs a layout engine), AI Summarize (removed on request)
+- Deliberately absent: AI Summarize (removed on request). Office→PDF shipped as an approximate, documented-limit converter on 2026-12-26
 
 ## Phase 2 verified
 - `src/lib/imposition.test.ts`: 8/8 vitest (booklet order uniqueness/coverage, booklet geometry, poster crop, form create+fill+flatten, sanitize metadata, bates count)
@@ -47,7 +48,7 @@ Vite 6 + React 18 + TS + Tailwind v4, pdf-lib, pdf.js, @jspawn/qpdf-wasm, JSZip.
 - `src/lib/pdfToMarkdown.ts` + PDF to Markdown tool: headings from size ratio, pages separated by rules.
 - `src/lib/markdownToPdf.ts` + Markdown to PDF tool: own block parser and word-wrap over pdf-lib (no extra dependency).
 - Tests: 25 total (5 new for Markdown parsing/conversion). Verified mock-endpoint request shape and 401 error surfacing.
-- Still omitted by design: Office to PDF (needs a layout engine), PDF to DWG.
+- Still omitted by design: PDF to DWG. Office to PDF shipped 2026-12-26 as an approximate converter.
 
 ## Verified commands
 - `npm run build` → clean, dist produced
@@ -83,3 +84,14 @@ Deploy to Vercel, run real-file smoke test in browser, then Phase 2.
   - `tsconfig.tsbuildinfo` untracked (already gitignored).
 - README links updated to the new paths.
 - Verified: `tsc --noEmit` clean, 43/43 vitest pass, `npm run build` clean, `python -I _tools/links.py .` 0 broken.
+
+## 2026-12-26 — Office to PDF (DOCX, XLSX, PPTX) with batch output
+- New Convert tool `office-to-pdf`: drop one or many .docx/.pptx/.xlsx files; choose One combined PDF or Separate PDFs (ZIP). Home dropzone routes Office files to it. Registry + icon updated to 39 tools.
+- New lazy library `src/lib/office/`: dependency-free XML parser (`xml.ts`), zip/relationships helpers (`ooxml.ts`), WinAnsi-safe rich-text wrap/draw + image embedding (`render.ts`), and converters `docx.ts`, `pptx.ts`, `xlsx.ts`; `convert.ts` dispatches by extension and merges PDFs with pdf-lib. JSZip was already a dependency.
+- DOCX: styles/headings (incl. style-inherited list numbering), inline bold/italic/underline/size/colour, numbered/bullet lists, tables with spans and header shading, inline PNG/JPEG images, page breaks, section page size/margins.
+- PPTX: slide order from sldIdLst, presentation slide size, text boxes with wrapping/alignment/bullets, solid/gradient-first fills and outlines, group transforms, pictures, tables, placeholder fallback boxes.
+- XLSX: visible sheets as paginated landscape tables (shared/inline strings, numbers, dates, booleans, bold headers), merged cells, row-number gutter, wide-sheet column pagination.
+- Tests: `src/lib/office/office.test.ts` (9) with hand-built OOXML fixtures; full suite 64/64 pass, tsc + build clean.
+- Browser smoke on real Python-generated report.docx / deck.pptx / book.xlsx: 3 files → 8-page combined PDF in ~1s; ZIP mode yields report.pdf/deck.pdf/book.pdf; single file → report.pdf. mupdf page render checked.
+- Spec: `docs/specs/2026-12-26-office-to-pdf.md`; plan: `docs/plans/2026-12-26-office-to-pdf.md`.
+- Limits: standard PDF fonts only (non-Latin → ?), no Office layout engine (columns/text boxes/headers/footers/charts/SmartArt simplified), XLSX uses cached formula values.
