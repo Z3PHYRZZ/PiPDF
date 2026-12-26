@@ -5,7 +5,7 @@ import { parseXml, attr, child, textOf } from './xml'
 import { docxToPdf } from './docx'
 import { pptxToPdf } from './pptx'
 import { xlsxToPdf } from './xlsx'
-import { mergePdfs, officeKind } from './convert'
+import { aggregateWarnings, mergePdfs, officeKind } from './convert'
 import { extractPdf } from '../docx/extract'
 
 const PNG = Buffer.from(
@@ -1589,5 +1589,95 @@ describe('office medium/low extras', () => {
     expect(pages[0].images[0].x).toBeCloseTo(360, 0)
     expect(pages[0].images[0].y).toBeCloseTo(360, 0)
     expect(out.warnings.join(' ')).not.toMatch(/floating/)
+  })
+})
+
+describe('pptx dense-deck overflow and warning aggregation', () => {
+  // One slide, caller-supplied shapes. Mirrors real dense decks
+  // (python-pptx/PowerPoint): tight boxes, normAutofit with no stored
+  // fontScale, small fonts, symbols WinAnsi lacks.
+  async function deckWith(shapes: string): Promise<Uint8Array> {
+    const zip = new JSZip()
+    zip.file('ppt/presentation.xml', `<p:presentation xmlns:p="${P_NS}" xmlns:a="${A_NS}" xmlns:r="${R_NS}"><p:sldSz cx="12192000" cy="6858000"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>`)
+    zip.file('ppt/_rels/presentation.xml.rels', `<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId2" Type="${R_NS}/slide" Target="slides/slide1.xml"/></Relationships>`)
+    zip.file('ppt/slides/slide1.xml', `<p:sld xmlns:p="${P_NS}" xmlns:a="${A_NS}" xmlns:r="${R_NS}"><p:cSld><p:spTree>${shapes}</p:spTree></p:cSld></p:sld>`)
+    return await zip.generateAsync({ type: 'uint8array' })
+  }
+  const textBox = (id: number, x: number, y: number, cx: number, cy: number, bodyPr: string, paras: string) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Box ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="square">${bodyPr}</a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`
+  const para = (text: string, sz = 2000) =>
+    `<a:p><a:pPr><a:defRPr sz="${sz}"/></a:pPr><a:r><a:t>${text}</a:t></a:r></a:p>`
+
+  it('normAutofit without stored fontScale shrinks to fit instead of overflowing', async () => {
+    // 10 dense 20pt paragraphs in a 5.2in-tall box: PowerPoint shrinks
+    // them to fit; the stored fontScale is absent (100%).
+    const paras = Array.from({ length: 10 }, (_, i) =>
+      para(`Perkara ${i + 1}: syiling dikeluarkan pada tahun ${1967 + i} dengan reka bentuk baharu dan berat gram`),
+    ).join('')
+    const bytes = await deckWith(textBox(2, 457200, 914400, 10000000, 4754880, '<a:normAutofit/>', paras))
+    const out = await pptxToPdf(bytes)
+    expect(out.warnings.join(' ')).not.toMatch(/overflows/)
+    const { text } = await extractText(out.bytes)
+    expect(text[0]).toContain('Perkara 10')
+  })
+
+  it('genuine noAutofit overflow still warns', async () => {
+    const paras = Array.from({ length: 8 }, (_, i) => para(`Baris padat nombor ${i + 1} yang panjang`, 1800)).join('')
+    const bytes = await deckWith(textBox(2, 457200, 457200, 5486400, 411480, '<a:noAutofit/>', paras))
+    const out = await pptxToPdf(bytes)
+    expect(out.warnings.join(' ')).toMatch(/text overflows its box in 1 shape/)
+  })
+
+  it('common deck symbols substitute instead of becoming "?"', async () => {
+    const bytes = await deckWith(
+      textBox(2, 457200, 457200, 10000000, 914400, '<a:normAutofit/>',
+        para('50 sen \u2713 RM1 \u2192 edisi khas \u2264 RM5 \u2605 25\u00b0C \u2212 3', 1400)),
+    )
+    const out = await pptxToPdf(bytes)
+    expect(out.warnings.join(' ')).not.toMatch(/could not be represented/)
+    const { text } = await extractText(out.bytes)
+    expect(text[0]).toContain('OK')
+    expect(text[0]).toContain('->')
+    expect(text[0]).not.toContain('?')
+  })
+
+  it('grouped shapes scale glyphs with the group transform', async () => {
+    // Group maps a 12in-wide child space into 6in: text authored at
+    // 24pt in a tall child box must render at 12pt and fit.
+    const inner = textBox(3, 0, 0, 10972800, 1828800, '<a:noAutofit/>',
+      para('Teks berkumpulan yang panjang untuk menguji skala kumpulan', 2400) +
+      para('Baris kedua dalam kumpulan yang sama di sini', 2400))
+    const group =
+      `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="2" name="Group"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+      `<p:grpSpPr><a:xfrm><a:off x="457200" y="457200"/><a:ext cx="5486400" cy="914400"/>` +
+      `<a:chOff x="0" y="0"/><a:chExt cx="10972800" cy="1828800"/></a:xfrm></p:grpSpPr>${inner}</p:grpSp>`
+    const out = await pptxToPdf(await deckWith(group))
+    expect(out.warnings.join(' ')).not.toMatch(/overflows/)
+  })
+
+  it('batch warnings aggregate counted types into single lines', () => {
+    const aggregated = aggregateWarnings([
+      'text overflows its box in 84 shapes',
+      '8 characters could not be represented in the PDF font and were replaced with "?"',
+      'text overflows its box in 195 shapes',
+      '3 characters could not be represented in the PDF font and were replaced with "?"',
+      '1 image could not be embedded (WMF) and was omitted',
+      '1 chart/SmartArt/object not reproduced',
+      'text overflows its box in 49 shapes',
+      'speaker notes on 2 slides not printed',
+      '16 characters could not be represented in the PDF font and were replaced with "?"',
+      'gradient fills are approximated with a single colour',
+      'gradient fills are approximated with a single colour',
+    ])
+    expect(aggregated).toEqual([
+      'text overflows its box in 328 shapes',
+      '27 characters could not be represented in the PDF font and were replaced with "?"',
+      '1 image could not be embedded (WMF) and was omitted',
+      '1 chart/SmartArt/object not reproduced',
+      'speaker notes on 2 slides not printed',
+      'gradient fills are approximated with a single colour',
+    ])
   })
 })

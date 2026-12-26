@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Dropzone, ErrorNote, Field, FileChips, Segmented } from '../components/ui'
 import { ResultCard, ToolLayout, useToolRun } from '../components/ToolShell'
-import { MAX_OFFICE_BYTES, OFFICE_ACCEPT, convertOfficeBytes, mergePdfs } from '../lib/office/convert'
+import { MAX_OFFICE_BYTES, OFFICE_ACCEPT, aggregateWarnings, convertOfficeBytes, mergePdfs } from '../lib/office/convert'
 import { failureNote, runBatch } from '../lib/batch'
 import { zipEntries } from '../lib/zip'
 
@@ -47,7 +47,7 @@ export default function OfficeToPdfTool() {
       // Anything the converter could not reproduce (dropped images,
       // uncalculated formulas, collapsed empty bands, …) is named in
       // the result instead of passing as a clean conversion.
-      const allWarnings = [...new Set(converted.flatMap((c) => c.warnings))]
+      const allWarnings = aggregateWarnings(converted.flatMap((c) => c.warnings))
       const warningNote = allWarnings.length ? ` · ⚠ ${allWarnings.join('; ')}` : ''
 
       if (mode === 'single') {

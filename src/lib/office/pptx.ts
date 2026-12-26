@@ -19,6 +19,8 @@ import {
   loadOfficeFonts,
   prefixSums,
   resetSafeTextStats,
+  restoreSafeTextStats,
+  safeTextStats,
   rgb255ToHex,
   safeText,
   safeTextWarning,
@@ -311,6 +313,10 @@ function autoNumMarker(type: string, n: number): string {
   return `${n}.`
 }
 
+// render.lineHeight's base is 1.34em; PowerPoint single spacing is
+// ~1.2em, so pptx spacing factors are scaled by this ratio.
+const PPT_LINE_FACTOR = 1.2 / 1.34
+
 type TextContext = {
   theme: Theme
   rels: Map<string, Rel>
@@ -367,24 +373,26 @@ function layoutTextBody(txBody: XmlNode, width: number, fonts: OfficeFonts, ctx:
       const pts = attr(child(el, 'spcPts'), 'val')
       if (pts !== undefined) return Number(pts) / 100
       const pct = attr(child(el, 'spcPct'), 'val')
-      if (pct !== undefined) return (baseSize * 1.34 * Number(pct)) / 100000
+      if (pct !== undefined) return (baseSize * 1.2 * Number(pct)) / 100000
       return undefined
     }
     const before = spacingOf('spcBef') ?? 0
-    const after = spacingOf('spcAft') ?? 4
+    // No spcAft anywhere in the chain means 0 in PowerPoint; a
+    // default of 4pt/para manufactured overflow in dense shapes.
+    const after = spacingOf('spcAft') ?? 0
 
     const lnSpcEl = child(pPr, 'lnSpc') ?? lvlPrs.map((n) => child(n, 'lnSpc')).find(Boolean)
-    let spacing: LineSpacing | undefined
+    let spacing: LineSpacing = { factor: PPT_LINE_FACTOR }
     if (lnSpcEl) {
       const pct = attr(child(lnSpcEl, 'spcPct'), 'val')
       const pts = attr(child(lnSpcEl, 'spcPts'), 'val')
-      if (pct !== undefined) spacing = { factor: Number(pct) / 100000 }
+      if (pct !== undefined) spacing = { factor: (Number(pct) / 100000) * PPT_LINE_FACTOR }
       else if (pts !== undefined) spacing = { exact: Number(pts) / 100 }
     }
     if (ctx.lineScale !== undefined && ctx.lineScale !== 1) {
-      spacing = spacing?.exact !== undefined
+      spacing = spacing.exact !== undefined
         ? { exact: spacing.exact * ctx.lineScale }
-        : { factor: (spacing?.factor ?? 1) * ctx.lineScale }
+        : { factor: (spacing.factor ?? PPT_LINE_FACTOR) * ctx.lineScale }
     }
 
     const runs: Run[] = []
@@ -753,11 +761,13 @@ export async function pptxToPdf(
       layoutSp?: XmlNode,
       masterSp?: XmlNode,
       fontRefPaint?: Paint,
+      groupScale = 1,
     ) => {
       const bodyPr = child(txBody, 'bodyPr')
       const layoutBodyPr = child(child(layoutSp, 'txBody'), 'bodyPr')
+      const masterBodyPr = child(child(masterSp, 'txBody'), 'bodyPr')
       const inset = (name: string, fallback: number) => {
-        const raw = attr(bodyPr, name) ?? attr(layoutBodyPr, name)
+        const raw = attr(bodyPr, name) ?? attr(layoutBodyPr, name) ?? attr(masterBodyPr, name)
         // Explicit 0 is a real inset, not a missing value.
         return (raw !== undefined ? Number(raw) || 0 : fallback) / EMU_PER_PT
       }
@@ -769,38 +779,80 @@ export async function pptxToPdf(
       const topEdge = pageH - box.y / EMU_PER_PT
       const bottomEdge = pageH - (box.y + box.h) / EMU_PER_PT
       const width = Math.max(24, box.w / EMU_PER_PT - padL - padR)
-      const normAutofit = child(bodyPr, 'normAutofit')
-      const fontScale = normAutofit
-        ? Math.max(0.1, Math.min(1, (Number(attr(normAutofit, 'fontScale') ?? '100000') || 100000) / 100000))
-        : 1
-      const lineScale = normAutofit
-        ? 1 - Math.max(0, Math.min(0.9, (Number(attr(normAutofit, 'lnSpcReduction') ?? '0') || 0) / 100000))
-        : 1
-      const paras = layoutTextBody(txBody, width, fonts, {
-        theme,
-        rels: part.rels,
-        phType,
-        inherited: inheritedStyles(phType, layoutSp, masterSp),
-        fontRefPaint,
-        fontScale,
-        lineScale,
-        slideNumber: pages,
-        slideCount: slidePaths.length,
-      })
-      let contentH = 0
-      for (const para of paras) {
-        contentH += para.before
-        for (const line of para.lines) contentH += lineHeight(line, para.baseSize, para.spacing)
-        contentH += para.after
-      }
+      // Autofit may be declared on the slide shape or inherited from
+      // the layout/master placeholder bodyPr.
+      const autofitOf = (bp: XmlNode | undefined) =>
+        child(bp, 'normAutofit') ?? child(bp, 'spAutoFit') ?? child(bp, 'noAutofit')
+      const autofit = autofitOf(bodyPr) ?? autofitOf(layoutBodyPr) ?? autofitOf(masterBodyPr)
+      const autofitKind = autofit ? localName(autofit.name) : undefined
+      const storedFontScale =
+        autofitKind === 'normAutofit'
+          ? Math.max(0.1, Math.min(1, (Number(attr(autofit, 'fontScale') ?? '100000') || 100000) / 100000))
+          : 1
+      const storedLineScale =
+        autofitKind === 'normAutofit'
+          ? 1 - Math.max(0, Math.min(0.9, (Number(attr(autofit, 'lnSpcReduction') ?? '0') || 0) / 100000))
+          : 1
       const boxH = box.h / EMU_PER_PT
-      const anchor = attr(bodyPr, 'anchor') ?? attr(layoutBodyPr, 'anchor') ?? 't'
+      const availH = Math.max(1, boxH - padT - padB)
+      // Trial layouts must not inflate the replaced-character count:
+      // only the layout actually drawn contributes to the warning.
+      const statsBefore = safeTextStats()
+      const layout = (scale: number) => {
+        restoreSafeTextStats(statsBefore)
+        const paras = layoutTextBody(txBody, width, fonts, {
+          theme,
+          rels: part.rels,
+          phType,
+          inherited: inheritedStyles(phType, layoutSp, masterSp),
+          fontRefPaint,
+          // Grouped shapes are drawn into the scaled box, so glyphs
+          // scale with the group transform too.
+          fontScale: storedFontScale * scale * groupScale,
+          lineScale: storedLineScale,
+          slideNumber: pages,
+          slideCount: slidePaths.length,
+        })
+        let contentH = 0
+        for (const para of paras) {
+          contentH += para.before
+          for (const line of para.lines) contentH += lineHeight(line, para.baseSize, para.spacing)
+          contentH += para.after
+        }
+        return { paras, contentH }
+      }
+      let { paras, contentH } = layout(1)
+      if (autofitKind === 'normAutofit' && contentH > availH) {
+        // PowerPoint computes the shrink at render time; the stored
+        // fontScale is often absent (100%) or stale, and Helvetica is
+        // wider than Calibri, so compute the shrink ourselves with
+        // the metrics we actually draw with. Binary-search the
+        // largest scale that fits, floor 35% like PowerPoint's own
+        // practical limit.
+        let lo = 0.35
+        let hi = 1
+        let best = layout(lo)
+        if (best.contentH <= availH) {
+          for (let i = 0; i < 7; i++) {
+            const mid = (lo + hi) / 2
+            const trial = layout(mid)
+            if (trial.contentH <= availH) {
+              best = trial
+              lo = mid
+            } else {
+              hi = mid
+            }
+          }
+        }
+        ;({ paras, contentH } = best)
+      }
+      const anchor = attr(bodyPr, 'anchor') ?? attr(layoutBodyPr, 'anchor') ?? attr(masterBodyPr, 'anchor') ?? 't'
       let ty = topEdge - padT
-      if (contentH < boxH - padT - padB) {
-        if (anchor === 'ctr') ty = bottomEdge + padB + (boxH - padT - padB - contentH) / 2 + contentH
+      if (contentH < availH) {
+        if (anchor === 'ctr') ty = bottomEdge + padB + (availH - contentH) / 2 + contentH
         else if (anchor === 'b') ty = bottomEdge + padB + contentH
       }
-      const overflow = attr(bodyPr, 'vertOverflow')
+      const overflow = attr(bodyPr, 'vertOverflow') ?? attr(layoutBodyPr, 'vertOverflow')
       const draw = () => {
         let cy = ty
         for (const para of paras) {
@@ -829,7 +881,16 @@ export async function pptxToPdf(
       } else if (overflow === 'clip' || overflow === 'ellipsis') {
         withClip(page, { x: box.x / EMU_PER_PT, y: bottomEdge, w: box.w / EMU_PER_PT, h: boxH }, draw)
       } else {
-        if (contentH > boxH + 2 && part.kind === 'slide') dropped.overflow++
+        // Warn only on genuine, visible overflow: after shrink-to-fit,
+        // beyond a small tolerance for metric substitution, and not
+        // when the author explicitly asked for spill (vertOverflow).
+        if (
+          part.kind === 'slide' &&
+          overflow !== 'overflow' &&
+          contentH > availH + Math.max(2, boxH * 0.04)
+        ) {
+          dropped.overflow++
+        }
         draw()
       }
       return paras
@@ -944,7 +1005,7 @@ export async function pptxToPdf(
       }
     }
 
-    const drawTable = (frame: XmlNode, box: EmuBox, part: PartContext) => {
+    const drawTable = (frame: XmlNode, box: EmuBox, part: PartContext, groupScale = 1) => {
       const tbl = descendant(frame, 'tbl')
       if (!tbl) {
         dropped.objects++
@@ -993,15 +1054,42 @@ export async function pptxToPdf(
           if (!covered) {
             const txBody = child(tc, 'txBody')
             if (txBody) {
-              paras = layoutTextBody(txBody, Math.max(16, w - marL - marR), fonts, {
-                theme,
-                rels: part.rels,
-                phType: 'body',
-                inherited: [],
-                defaultPaint: styleDef?.textPaint,
-                slideNumber: pages,
-                slideCount: slidePaths.length,
-              })
+              const cellBodyPr = child(txBody, 'bodyPr')
+              const norm = child(cellBodyPr, 'normAutofit')
+              const storedScale = norm
+                ? Math.max(0.1, Math.min(1, (Number(attr(norm, 'fontScale') ?? '100000') || 100000) / 100000))
+                : 1
+              const statsBefore = safeTextStats()
+              const layoutCell = (scale: number) => {
+                restoreSafeTextStats(statsBefore)
+                return layoutTextBody(txBody, Math.max(16, w - marL - marR), fonts, {
+                  theme,
+                  rels: part.rels,
+                  phType: 'body',
+                  inherited: [],
+                  defaultPaint: styleDef?.textPaint,
+                  fontScale: storedScale * scale * groupScale,
+                  slideNumber: pages,
+                  slideCount: slidePaths.length,
+                })
+              }
+              paras = layoutCell(1)
+              if (norm && specH > 0) {
+                const cellH = (ps: LinedPara[]) =>
+                  ps.reduce(
+                    (sum, para) =>
+                      sum + para.before + para.after +
+                      para.lines.reduce((h, line) => h + lineHeight(line, para.baseSize, para.spacing), 0),
+                    0,
+                  )
+                // Shrink dense cells to their specified row height
+                // instead of growing the table past its frame.
+                let scale = 1
+                while (cellH(paras) > specH * rowSpan - 8 && scale > 0.4) {
+                  scale = Math.max(0.4, scale * 0.85)
+                  paras = layoutCell(scale)
+                }
+              }
             }
           }
           let fill = fillOf(fillChildOf(tcPr), theme)
@@ -1042,6 +1130,12 @@ export async function pptxToPdf(
         laidRows.push({ cells, height: Math.max(10, rowH) })
       })
       const rowPrefix = prefixSums(laidRows.map((r) => r.height))
+      if (
+        part.kind === 'slide' &&
+        rowPrefix[rowPrefix.length - 1] > box.h / EMU_PER_PT + Math.max(2, (box.h / EMU_PER_PT) * 0.04)
+      ) {
+        dropped.overflow++
+      }
 
       laidRows.forEach((row, rowIndex) => {
         const top = box.y / EMU_PER_PT + rowPrefix[rowIndex]
@@ -1190,7 +1284,7 @@ export async function pptxToPdf(
           }
           withRotation(page, (box.x + box.w / 2) / EMU_PER_PT, pageH - (box.y + box.h / 2) / EMU_PER_PT, rotDeg, draw)
           const txBody = child(node, 'txBody')
-          if (txBody) drawTxBody(txBody, box, 'other', part)
+          if (txBody) drawTxBody(txBody, box, 'other', part, undefined, undefined, undefined, Math.abs(t.sy))
           continue
         }
         if (name === 'sp') {
@@ -1205,7 +1299,7 @@ export async function pptxToPdf(
             await paintShape(node, box, part, layoutSp)
             const txBody = child(node, 'txBody')
             if (txBody) {
-              const paras = drawTxBody(txBody, box, phType, part, layoutSp, masterSp, styleRefFontPaint(node))
+              const paras = drawTxBody(txBody, box, phType, part, layoutSp, masterSp, styleRefFontPaint(node), Math.abs(t.sy))
               if (part.kind === 'slide' && (phType === 'title' || phType === 'ctrTitle') && !slideTitle) {
                 slideTitle = paras
                   .flatMap((para) => para.lines)
@@ -1251,7 +1345,7 @@ export async function pptxToPdf(
           if (box) {
             const { rotDeg } = rotFlipOf(xfrmOf(node))
             withRotation(page, (box.x + box.w / 2) / EMU_PER_PT, pageH - (box.y + box.h / 2) / EMU_PER_PT, rotDeg, () =>
-              drawTable(node, box, part),
+              drawTable(node, box, part, Math.abs(t.sy)),
             )
           }
         } else if (name === 'grpSp') {

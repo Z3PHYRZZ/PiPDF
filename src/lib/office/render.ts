@@ -162,12 +162,42 @@ const TRANSLITERATE: Record<string, string> = {}
   }
 }
 
+// Common symbols in Malay/English decks that WinAnsi lacks: a sensible
+// ASCII substitution beats "?" (check marks, arrows, maths, currency).
+const SYMBOL_SUBSTITUTE: Record<string, string> = {
+  '\u2713': 'OK', '\u2714': 'OK', '\u2717': 'X', '\u2718': 'X',
+  '\u2192': '->', '\u2190': '<-', '\u2194': '<->', '\u21d2': '=>',
+  '\u2191': '^', '\u2193': 'v', '\u2197': '->', '\u2198': '->',
+  '\u2605': '*', '\u2606': '*', '\u25cf': '\u2022', '\u25cb': 'o',
+  '\u25a0': '\u2022', '\u25a1': 'o', '\u25b2': '^', '\u25bc': 'v',
+  '\u25b8': '\u2022', '\u25ba': '\u2022', '\u25c6': '\u2022',
+  '\u2264': '<=', '\u2265': '>=', '\u2260': '!=', '\u2248': '~',
+  '\u221e': 'inf', '\u2212': '-', '\u2010': '-', '\u2011': '-',
+  '\u2032': "'", '\u2033': '"', '\u2044': '/', '\u2215': '/',
+  '\u20b9': 'Rs ', '\u0e3f': 'THB ', '\u20b1': 'PHP ',
+  '\u20a9': 'KRW ', '\u20bd': 'RUB ', '\u20ab': 'VND ',
+  '\u00b7': '\u00b7',
+}
+{
+  const sup = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'
+  const sub = '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089'
+  ;[...sup].forEach((ch, i) => { SYMBOL_SUBSTITUTE[ch] = String(i) })
+  ;[...sub].forEach((ch, i) => { SYMBOL_SUBSTITUTE[ch] = String(i) })
+}
+
 let replacedCharCount = 0
 let transliteratedCharCount = 0
 /** Converters reset before rendering and read back for the warning. */
 export function resetSafeTextStats(): void {
   replacedCharCount = 0
   transliteratedCharCount = 0
+}
+export function safeTextStats(): { replaced: number; transliterated: number } {
+  return { replaced: replacedCharCount, transliterated: transliteratedCharCount }
+}
+export function restoreSafeTextStats(stats: { replaced: number; transliterated: number }): void {
+  replacedCharCount = stats.replaced
+  transliteratedCharCount = stats.transliterated
 }
 export function safeTextWarning(): string | null {
   if (!replacedCharCount && !transliteratedCharCount) return null
@@ -196,6 +226,7 @@ export function safeText(text: string): string {
     else if (code === 0x202f) out += '\u00a0'
     else if (code === 0x3000) out += ' '
     else if (code >= 0xff01 && code <= 0xff5e) out += String.fromCharCode(code - 0xfee0)
+    else if (SYMBOL_SUBSTITUTE[ch]) out += SYMBOL_SUBSTITUTE[ch]
     else if (TRANSLITERATE[ch]) {
       out += TRANSLITERATE[ch]
       transliteratedCharCount++
