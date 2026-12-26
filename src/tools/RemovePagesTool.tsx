@@ -25,6 +25,7 @@ export default function RemovePagesTool() {
   const doRun = () =>
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
+      if (!ready) throw new Error('Pages are still loading — wait a moment and try again.')
       if (selected.size === 0) throw new Error('Select the pages you want to remove.')
       if (selected.size >= numPages) throw new Error('You cannot remove every page.')
       const bytes = await readBytes(file)
@@ -53,7 +54,7 @@ export default function RemovePagesTool() {
                 label="Pages to remove"
               />
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running} disabled={!selected.size}>
+              <Button onClick={doRun} loading={running} disabled={!selected.size || !ready}>
                 Remove {selected.size} page{selected.size === 1 ? '' : 's'}
               </Button>
             </>

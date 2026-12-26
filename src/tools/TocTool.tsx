@@ -16,13 +16,22 @@ export default function TocTool() {
     run(async () => {
       if (!file) throw new Error('Choose a PDF first.')
       const doc = await loadPdfJs(await readBytes(file))
+      const numPages = doc.numPages
+      await doc.destroy().catch(() => {})
       const valid = entries
-        .filter((e) => e.title.trim() && e.page >= 1 && e.page <= doc.numPages)
+        .filter((e) => e.title.trim() && e.page >= 1 && e.page <= numPages)
         .sort((a, b) => a.page - b.page)
-      if (!valid.length) throw new Error('Add at least one valid entry (title + page).')
+      const dropped = entries.length - valid.length
+      if (!valid.length) {
+        throw new Error(`Add at least one valid entry (title + page between 1 and ${numPages}).`)
+      }
       const bytes = await readBytes(file)
       const out = await runPdfTask({ type: 'toc', file: bytes, entries: valid })
-      return { filename: 'with-toc.pdf', bytes: out, note: 'TOC page inserted as page 1.' }
+      return {
+        filename: 'with-toc.pdf',
+        bytes: out,
+        note: `Contents inserted at the front.${dropped ? ` ${dropped} invalid entr${dropped === 1 ? 'y was' : 'ies were'} left out (blank title or page outside 1-${numPages}).` : ''}`,
+      }
     })
 
   const update = (i: number, patch: Partial<Entry>) =>

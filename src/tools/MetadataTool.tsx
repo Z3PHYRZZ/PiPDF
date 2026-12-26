@@ -1,32 +1,33 @@
 import { useState } from 'react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, inputCls } from '../components/ui'
-import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
+import { ToolLayout, useToolRun, useFileInput, ResultCard } from '../components/ToolShell'
 import { runPdfTask } from '../lib/workerClient'
 import { readBytes, loadPdfLib } from '../lib/pdf'
 
-export default function MetadataTool() {
-  const [file, setFile] = useState<File | null>(null)
-  const [meta, setMeta] = useState({
-    title: '',
-    author: '',
-    subject: '',
-    keywords: '',
-    creator: '',
-    producer: '',
-  })
-  const { running, error, result, run, reset } = useToolRun()
+const EMPTY_META = { title: '', author: '', subject: '', keywords: '', creator: '', producer: '' }
 
-  const loadCurrent = async (f: File) => {
+export default function MetadataTool() {
+  const [meta, setMeta] = useState(EMPTY_META)
+  const { running, error, result, run, reset } = useToolRun()
+  // Tokened preload (M8): metadata from a previous file can never linger
+  // on the next one, and a corrupt/encrypted file says so immediately
+  // instead of showing blank fields until Run fails (M6).
+  const { file, setFile, error: loadError } = useFileInput(async (f) => {
     const doc = await loadPdfLib(await readBytes(f))
-    const t = doc.getTitle() ?? ''
-    setMeta({
-      title: t,
+    const loaded = {
+      title: doc.getTitle() ?? '',
       author: doc.getAuthor() ?? '',
       subject: doc.getSubject() ?? '',
       keywords: (doc.getKeywords() ?? '') as string,
       creator: doc.getCreator() ?? '',
       producer: doc.getProducer() ?? '',
-    })
+    }
+    setMeta(loaded)
+    return loaded
+  })
+  const pickFile = (f: File | null) => {
+    setMeta(EMPTY_META)
+    setFile(f)
   }
 
   const doRun = () =>
@@ -53,17 +54,10 @@ export default function MetadataTool() {
       ) : (
         <div className="space-y-5">
           {!file ? (
-            <Dropzone
-              accept="application/pdf"
-              multiple={false}
-              onFiles={(f) => {
-                setFile(f[0])
-                loadCurrent(f[0]).catch(() => {})
-              }}
-            />
+            <Dropzone accept="application/pdf" multiple={false} onFiles={(f) => pickFile(f[0])} />
           ) : (
             <>
-              <FileChips files={[file]} onClear={() => setFile(null)} />
+              <FileChips files={[file]} onClear={() => pickFile(null)} />
               <div className="grid gap-4 sm:grid-cols-2">
                 {fields.map(([k, label]) => (
                   <Field key={k} label={label}>
@@ -75,8 +69,9 @@ export default function MetadataTool() {
                   </Field>
                 ))}
               </div>
+              {loadError && <ErrorNote message={loadError} />}
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running}>
+              <Button onClick={doRun} loading={running} disabled={!!loadError}>
                 Save metadata
               </Button>
             </>

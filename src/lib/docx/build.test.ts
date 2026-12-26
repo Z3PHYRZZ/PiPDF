@@ -50,13 +50,15 @@ describe('buildDocx', () => {
     // page size is set from the PDF (A4-ish 595x842 pt -> twips)
     expect(xml).toContain('w:w="11900"')
   })
-  it('emits a Word-native two-column section for column layouts', async () => {
+  it('emits a Word-native two-column section with column-relative indents and reading order', async () => {
     const doc = await PDFDocument.create()
     const p = doc.addPage([595, 842])
     const f = await doc.embedFont(StandardFonts.Helvetica)
-    for (let i = 0; i < 4; i++) {
-      p.drawText(`Left column sentence ${i + 1} with enough words.`, { x: 50, y: 720 - i * 16, size: 10, font: f })
-      p.drawText(`Right column sentence ${i + 1} with more words.`, { x: 320, y: 720 - i * 16, size: 10, font: f })
+    const b = await doc.embedFont(StandardFonts.HelveticaBold)
+    p.drawText('Two Column Document Title Here', { x: 50, y: 780, size: 20, font: b })
+    for (let i = 0; i < 20; i++) {
+      p.drawText(`Left column sentence number ${i + 1} with enough words.`, { x: 50, y: 720 - i * 16, size: 10, font: f })
+      p.drawText(`Right column sentence number ${i + 1} with more words.`, { x: 320, y: 720 - i * 16, size: 10, font: f })
     }
     const models = await extractPdf(new Uint8Array(await doc.save()))
     const layouts = models.map((m) => layoutPage(m))
@@ -64,7 +66,25 @@ describe('buildDocx', () => {
     const bytes = await buildDocx(layouts, { pageBreak: true, strategies: {}, visualPages: {} })
     const zip = await JSZip.loadAsync(bytes)
     const xml = await zip.file('word/document.xml')!.async('string')
-    expect(xml).toMatch(/<w:cols[^/]*w:num="2"/)
+    expect(xml).toMatch(/<w:cols[^>]*w:num="2"/)
+    // Full-width title in its own section, then a continuous column section
+    // with a column break before the right column.
+    expect(xml).toContain('<w:type w:val="continuous"/>')
+    expect(xml).toContain('<w:br w:type="column"/>')
+    // No page-relative indents inside the Word columns: every left/right
+    // indent must be small relative to a ~235pt column (the old output had
+    // 270pt indents and rendered as 29 pages).
+    for (const ind of xml.matchAll(/<w:ind[^>]*>/g)) {
+      for (const attr of ind[0].matchAll(/w:(?:left|right)="(\d+)"/g)) {
+        expect(Number(attr[1])).toBeLessThanOrEqual(600)
+      }
+    }
+    // Reading order in the document body: title, left column, right column.
+    expect(xml.indexOf('Two Column Document')).toBeLessThan(xml.indexOf('Left column sentence number 1'))
+    expect(xml.indexOf('Left column sentence number 20')).toBeLessThan(xml.indexOf('Right column sentence number 1'))
+    // Bottom margin is capped, not derived from where the content ends.
+    const bottom = xml.match(/w:bottom="(\d+)"/)
+    expect(Number(bottom?.[1])).toBeLessThanOrEqual(72 * 20)
   })
   it('marks visual-fallback pages as image pages, not editable', async () => {
     const models = await extractPdf(await fixture())
@@ -140,10 +160,14 @@ describe('buildDocx properties', () => {
     const doc = await PDFDocument.create()
     const p = doc.addPage([595, 842])
     const f = await doc.embedFont(StandardFonts.Helvetica)
-    const width = 400
-    // Two full-width lines (left edge 50, right edge 450) => justify.
-    p.drawText('This line fills the whole measure exactly to the right', { x: 50, y: 700, size: 10, font: f })
-    p.drawText('and this second line also reaches the right margin edge.', { x: 50 + width - f.widthOfTextAtSize('and this second line also reaches the right margin edge.', 10), y: 684, size: 10, font: f })
+    // Two full-measure lines (left edge 50, right edge ~545) => justify.
+    const fillLine = (seed: string) => {
+      let text = seed
+      while (f.widthOfTextAtSize(text + ' word', 10) < 490) text += ' word'
+      return text
+    }
+    p.drawText(fillLine('This justified line fills the whole measure'), { x: 50, y: 700, size: 10, font: f })
+    p.drawText(fillLine('and this second line also reaches the margin'), { x: 50, y: 684, size: 10, font: f })
     const models = await extractPdf(new Uint8Array(await doc.save()))
     const layouts = models.map((m) => layoutPage(m))
     const para = layouts[0].blocks.find((b) => b.kind === 'paragraph')

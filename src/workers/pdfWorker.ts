@@ -1,8 +1,11 @@
 /// <reference lib="webworker" />
-import { PDFDocument, degrees, rgb, StandardFonts, PDFFont, PDFName, PDFArray, PDFDict, PDFNumber } from 'pdf-lib'
+import { PDFDocument, degrees, rgb, StandardFonts } from 'pdf-lib'
+import { EncryptedPdfError, describeError, isEncryptedError } from '../lib/errors'
+import { assertPageCount, sniffImageFormat } from '../lib/validation'
+import { replacedNote, safeTextDetailed } from '../lib/textEncoding'
 
 export type WorkerTask =
-  | { type: 'merge'; files: ArrayBuffer[] }
+  | { type: 'merge'; files: ArrayBuffer[]; names?: string[] }
   | { type: 'split'; file: ArrayBuffer; groups: number[][] }
   | { type: 'removePages'; file: ArrayBuffer; remove: number[] }
   | { type: 'extractPages'; file: ArrayBuffer; keep: number[] }
@@ -10,7 +13,6 @@ export type WorkerTask =
   | { type: 'rotate'; file: ArrayBuffer; pages: number[]; angle: number }
   | { type: 'crop'; file: ArrayBuffer; pages: number[]; box: { x: number; y: number; w: number; h: number }; viewport?: { rotation: number; width: number; height: number } }
   | { type: 'nup'; file: ArrayBuffer; per: number; landscape: boolean; margin: number }
-  | { type: 'buildFromRenders'; images: ArrayBuffer[]; landscape: boolean }
   | { type: 'watermarkText'; file: ArrayBuffer; text: string; fontSize: number; opacity: number; rotation: number; color: [number, number, number]; position: string; pages: 'all' | 'odd' | 'even' | number[] }
   | { type: 'watermarkImage'; file: ArrayBuffer; image: ArrayBuffer; opacity: number; scale: number; position: string; pages: 'all' | 'odd' | 'even' | number[] }
   | { type: 'pageNumbers'; file: ArrayBuffer; format: string; position: string; start: number; fontSize: number; margin: number }
@@ -21,11 +23,77 @@ export type WorkerTask =
   | { type: 'poster'; file: ArrayBuffer; pages: number[]; tilesX: number; tilesY: number; overlap: number }
   | { type: 'bates'; file: ArrayBuffer; prefix: string; start: number; digits: number; position: string; fontSize: number; margin: number }
 
+export type WorkerResult = Uint8Array | Uint8Array[] | Record<string, string>
+
 export type WorkerResponse =
-  | { ok: true; result: Uint8Array | Record<string, string> }
+  | { ok: true; result: WorkerResult; note?: string }
   | { ok: false; error: string }
 
-const P = { pos: (p: string) => p, ...{} }
+export type WorkerProgress = { message: string; done: number; total: number }
+
+type TaskContext = {
+  replaced: string[]
+  notes: string[]
+  progress?: (p: WorkerProgress) => void
+}
+
+function addContextNote(ctx: TaskContext, note: string) {
+  if (!ctx.notes.includes(note)) ctx.notes.push(note)
+}
+
+function safe(ctx: TaskContext, text: string): string {
+  const { text: out, replaced } = safeTextDetailed(text)
+  for (const ch of replaced) if (!ctx.replaced.includes(ch)) ctx.replaced.push(ch)
+  return out
+}
+
+// --- Parameter validation (L5) -------------------------------------------
+// The worker trusts nothing: a UI bug must produce a sentence, not a blank
+// or nonsense PDF. Ranges are generous; they catch NaN/0/negative/absurd.
+function num(value: number, label: string, min: number, max: number): number {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${label} must be between ${min} and ${max}.`)
+  }
+  return value
+}
+function int(value: number, label: string, min: number, max: number): number {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${label} must be a whole number between ${min} and ${max}.`)
+  }
+  return value
+}
+function pageList(pages: number[], count: number, label = 'Page'): number[] {
+  for (const page of pages) int(page, label, 1, count)
+  return pages
+}
+
+/**
+ * Load a source PDF or fail with a human message. Encrypted input (user or
+ * owner password) routes to the Unlock tool instead of pdf-lib's cryptic
+ * PDFDict error (H2); page count is guardrailed (H6).
+ */
+export async function loadSourcePdf(bytes: ArrayBuffer | Uint8Array): Promise<PDFDocument> {
+  let doc: PDFDocument
+  try {
+    doc = await PDFDocument.load(bytes)
+  } catch (e) {
+    if (isEncryptedError(e)) throw new EncryptedPdfError()
+    throw new Error(describeError(e))
+  }
+  if (doc.isEncrypted) throw new EncryptedPdfError()
+  assertPageCount(doc.getPageCount())
+  return doc
+}
+
+/** Save only a document that actually has pages (H11 blank-success guard). */
+export async function saveChecked(doc: PDFDocument): Promise<Uint8Array> {
+  if (doc.getPageCount() < 1) {
+    throw new Error('That produced a PDF with no pages, so there is nothing to download.')
+  }
+  const bytes = await doc.save()
+  if (!bytes.length) throw new Error('That produced an empty file, so there is nothing to download.')
+  return bytes
+}
 
 function anchorPosition(pos: string, W: number, H: number, tw: number, th: number, margin: number) {
   const map: Record<string, [number, number]> = {
@@ -49,20 +117,36 @@ function pageSet(pages: 'all' | 'odd' | 'even' | number[], count: number): Set<n
   return new Set(pages.map((p) => p - 1))
 }
 
-async function merge(files: ArrayBuffer[]): Promise<PDFDocument> {
+async function merge(files: ArrayBuffer[], names: string[] = [], ctx?: TaskContext): Promise<PDFDocument> {
+  if (!files.length) throw new Error('Pick at least one PDF to merge.')
   const out = await PDFDocument.create()
-  for (const f of files) {
-    const doc = await PDFDocument.load(f, { ignoreEncryption: true })
-    const pages = await out.copyPages(doc, doc.getPageIndices())
-    pages.forEach((p) => out.addPage(p))
+  for (let i = 0; i < files.length; i++) {
+    ctx?.progress?.({ message: `Merging file ${i + 1} of ${files.length}${names[i] ? `: ${names[i]}` : ''}`, done: i, total: files.length })
+    try {
+      const doc = await loadSourcePdf(files[i])
+      const pages = await out.copyPages(doc, doc.getPageIndices())
+      pages.forEach((p) => out.addPage(p))
+    } catch (e) {
+      // Name the failing file: a merge is all-or-nothing, but it must not
+      // be anonymous about which input broke it (H7).
+      const name = names[i]
+      throw new Error(name ? `${name}: ${describeError(e)}` : describeError(e))
+    }
   }
   return out
 }
 
-async function split(file: ArrayBuffer, groups: number[][]): Promise<PDFDocument[]> {
-  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+async function split(file: ArrayBuffer, groups: number[][], ctx?: TaskContext): Promise<PDFDocument[]> {
+  if (!groups.length || groups.some((g) => !g.length)) {
+    throw new Error('No pages were selected to split out.')
+  }
+  const src = await loadSourcePdf(file)
+  const count = src.getPageCount()
   const docs: PDFDocument[] = []
-  for (const g of groups) {
+  for (let gi = 0; gi < groups.length; gi++) {
+    const g = groups[gi]
+    pageList(g, count)
+    ctx?.progress?.({ message: `Splitting part ${gi + 1} of ${groups.length}`, done: gi, total: groups.length })
     const out = await PDFDocument.create()
     const copied = await out.copyPages(src, g.map((p) => p - 1))
     copied.forEach((p) => out.addPage(p))
@@ -72,7 +156,9 @@ async function split(file: ArrayBuffer, groups: number[][]): Promise<PDFDocument
 }
 
 async function reorder(file: ArrayBuffer, order: number[]): Promise<PDFDocument> {
-  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+  if (!order.length) throw new Error('No pages were selected.')
+  const src = await loadSourcePdf(file)
+  pageList(order, src.getPageCount())
   const out = await PDFDocument.create()
   const copied = await out.copyPages(src, order.map((p) => p - 1))
   copied.forEach((p) => out.addPage(p))
@@ -80,7 +166,9 @@ async function reorder(file: ArrayBuffer, order: number[]): Promise<PDFDocument>
 }
 
 export async function nup(file: ArrayBuffer, per: number, landscape: boolean, margin: number): Promise<PDFDocument> {
-  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+  if (![2, 4, 6, 9].includes(per)) throw new Error('Pages per sheet must be 2, 4, 6 or 9.')
+  num(margin, 'Margin', 0, 200)
+  const src = await loadSourcePdf(file)
   const out = await PDFDocument.create()
   const cols = per === 2 ? 1 : per === 4 ? 2 : per === 6 ? 2 : 3
   const rows = per === 2 ? 2 : per === 4 ? 2 : per === 6 ? 3 : 3
@@ -114,17 +202,23 @@ export async function nup(file: ArrayBuffer, per: number, landscape: boolean, ma
   return out
 }
 
-async function watermarkText(doc: PDFDocument, task: Extract<WorkerTask, { type: 'watermarkText' }>): Promise<PDFDocument> {
+async function watermarkText(doc: PDFDocument, task: Extract<WorkerTask, { type: 'watermarkText' }>, ctx: TaskContext): Promise<PDFDocument> {
+  num(task.fontSize, 'Font size', 1, 500)
+  num(task.opacity, 'Opacity', 0, 1)
+  num(task.rotation, 'Rotation', -360, 360)
+  task.color.forEach((c, i) => num(c, `Colour channel ${i + 1}`, 0, 1))
+  const text = safe(ctx, task.text)
+  if (!text.trim()) throw new Error('Enter watermark text.')
   const font = await doc.embedFont(StandardFonts.HelveticaBold)
   const set = pageSet(task.pages, doc.getPageCount())
   const color = rgb(task.color[0], task.color[1], task.color[2])
   doc.getPages().forEach((page, i) => {
     if (!set.has(i)) return
     const { width, height } = page.getSize()
-    const tw = font.widthOfTextAtSize(task.text, task.fontSize)
+    const tw = font.widthOfTextAtSize(text, task.fontSize)
     const th = task.fontSize
     const [x, y] = anchorPosition(task.position, width, height, tw, th, 40)
-    page.drawText(task.text, {
+    page.drawText(text, {
       x, y,
       size: task.fontSize,
       font,
@@ -136,13 +230,23 @@ async function watermarkText(doc: PDFDocument, task: Extract<WorkerTask, { type:
   return doc
 }
 
+/** Embed a PNG/JPEG by magic bytes (L4). Other formats get a named error
+ *  instead of whichever of the PNG/JPEG parsers failed last. */
+export async function embedImage(doc: PDFDocument, bytes: ArrayBuffer, label: string) {
+  const format = sniffImageFormat(new Uint8Array(bytes.slice(0, 512)))
+  if (format === 'png') return doc.embedPng(bytes)
+  if (format === 'jpeg') return doc.embedJpg(bytes)
+  throw new Error(
+    format
+      ? `That ${label} is a ${format.toUpperCase()} image; this tool needs a PNG or JPG. Convert it first.`
+      : `That ${label} is not a readable PNG or JPG image.`,
+  )
+}
+
 async function watermarkImage(doc: PDFDocument, task: Extract<WorkerTask, { type: 'watermarkImage' }>): Promise<PDFDocument> {
-  let img
-  try {
-    img = await doc.embedPng(task.image)
-  } catch {
-    img = await doc.embedJpg(task.image)
-  }
+  num(task.opacity, 'Opacity', 0, 1)
+  num(task.scale, 'Image size', 0.01, 2)
+  const img = await embedImage(doc, task.image, 'watermark image')
   const set = pageSet(task.pages, doc.getPageCount())
   doc.getPages().forEach((page, i) => {
     if (!set.has(i)) return
@@ -155,17 +259,23 @@ async function watermarkImage(doc: PDFDocument, task: Extract<WorkerTask, { type
   return doc
 }
 
-async function pageNumbers(doc: PDFDocument, task: Extract<WorkerTask, { type: 'pageNumbers' }>): Promise<PDFDocument> {
+async function pageNumbers(doc: PDFDocument, task: Extract<WorkerTask, { type: 'pageNumbers' }>, ctx: TaskContext): Promise<PDFDocument> {
+  int(task.start, 'Start number', 0, 1_000_000)
+  num(task.fontSize, 'Font size', 1, 200)
+  num(task.margin, 'Margin', 0, 500)
+  const format = safe(ctx, task.format)
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const pages = doc.getPages()
   pages.forEach((page, i) => {
     const n = task.start + i
     const total = task.start + pages.length - 1
-    const text = task.format
-      .replace('{n}', String(n))
-      .replace('{total}', String(total))
-      .replace('X', String(n))
-      .replace('Y', String(total))
+    // Every occurrence (L3); bare X/Y only as standalone tokens so a word
+    // like "Box" in the format is not mangled.
+    const text = format
+      .split('{n}').join(String(n))
+      .split('{total}').join(String(total))
+      .replace(/\bX\b/g, String(n))
+      .replace(/\bY\b/g, String(total))
     const { width, height } = page.getSize()
     const tw = font.widthOfTextAtSize(text, task.fontSize)
     const [x, y] = anchorPosition(task.position, width, height, tw, task.fontSize, task.margin)
@@ -174,35 +284,59 @@ async function pageNumbers(doc: PDFDocument, task: Extract<WorkerTask, { type: '
   return doc
 }
 
-async function addToc(doc: PDFDocument, entries: { title: string; page: number }[]): Promise<PDFDocument> {
+async function addToc(
+  doc: PDFDocument,
+  entries: { title: string; page: number }[],
+  ctx: TaskContext,
+): Promise<PDFDocument> {
+  if (!entries.length) throw new Error('Add at least one table-of-contents entry.')
+  const count = doc.getPageCount()
+  for (const e of entries) int(e.page, 'Contents page', 1, count)
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
-  const toc = doc.insertPage(0, [595, 842])
-  const { width, height } = toc.getSize()
-  toc.drawText('Table of Contents', { x: 56, y: height - 64, size: 22, font: bold, color: rgb(0.05, 0.05, 0.05) })
-  let y = height - 110
-  for (const e of entries) {
-    if (y < 60) break
-    const pageNum = e.page + 1
-    const title = e.title.slice(0, 80)
-    const tw = font.widthOfTextAtSize(title, 11)
-    const nw = font.widthOfTextAtSize(String(pageNum), 11)
-    toc.drawText(title, { x: 56, y, size: 11, font, color: rgb(0.1, 0.1, 0.1) })
-    toc.drawText(String(pageNum), { x: width - 56 - nw, y, size: 11, font, color: rgb(0.1, 0.1, 0.1) })
-    const lineW = width - 112 - tw - nw
-    if (lineW > 12) {
-      toc.drawLine({ start: { x: 56 + tw + 6, y: y + 3 }, end: { x: width - 56 - nw - 6, y: y + 3 }, thickness: 0.4, color: rgb(0.7, 0.7, 0.7) })
+  const perPage = 34
+  const tocPages = Math.ceil(entries.length / perPage)
+  let truncated = 0
+  for (let t = 0; t < tocPages; t++) {
+    const toc = doc.insertPage(t, [595, 842])
+    const { width, height } = toc.getSize()
+    toc.drawText(t === 0 ? 'Table of Contents' : 'Table of Contents (continued)', {
+      x: 56, y: height - 64, size: 22, font: bold, color: rgb(0.05, 0.05, 0.05),
+    })
+    let y = height - 110
+    for (const e of entries.slice(t * perPage, (t + 1) * perPage)) {
+      // Displayed numbers account for every inserted contents page.
+      const pageNum = e.page + tocPages
+      let title = safe(ctx, e.title)
+      const maxTitleW = width - 112 - font.widthOfTextAtSize(String(pageNum), 11) - 24
+      if (font.widthOfTextAtSize(title, 11) > maxTitleW) {
+        truncated++
+        while (title.length && font.widthOfTextAtSize(title + '...', 11) > maxTitleW) {
+          title = title.slice(0, -1)
+        }
+        title += '...'
+      }
+      const tw = font.widthOfTextAtSize(title, 11)
+      const nw = font.widthOfTextAtSize(String(pageNum), 11)
+      toc.drawText(title, { x: 56, y, size: 11, font, color: rgb(0.1, 0.1, 0.1) })
+      toc.drawText(String(pageNum), { x: width - 56 - nw, y, size: 11, font, color: rgb(0.1, 0.1, 0.1) })
+      const lineW = width - 112 - tw - nw
+      if (lineW > 12) {
+        toc.drawLine({ start: { x: 56 + tw + 6, y: y + 3 }, end: { x: width - 56 - nw - 6, y: y + 3 }, thickness: 0.4, color: rgb(0.7, 0.7, 0.7) })
+      }
+      y -= 20
     }
-    y -= 20
   }
+  if (truncated) {
+    addContextNote(ctx, `${truncated} long contents title${truncated === 1 ? ' was' : 's were'} shortened to fit the page.`)
+  }
+  if (tocPages > 1) addContextNote(ctx, `Contents spans ${tocPages} pages; page numbers account for them.`)
   return doc
 }
 
-/** Saddle-stitch booklet imposition: page order for folding. */
-async function booklet(file: ArrayBuffer, perSheet: 2 | 4): Promise<PDFDocument> {
-  const src = await PDFDocument.load(file, { ignoreEncryption: true })
-  const out = await PDFDocument.create()
-  const total = src.getPageCount()
+/** Saddle-stitch page order (1-based, padded slots past `total` are blank).
+ *  Exported so tests assert the shipped order, not a replica (M19). */
+export function bookletOrder(total: number, perSheet: 2 | 4): number[][] {
   // 2-up needs a multiple of 4 slots; 4-up needs a multiple of 8.
   const slots = perSheet === 2 ? 4 : 8
   const padded = total + ((slots - (total % slots)) % slots)
@@ -213,14 +347,21 @@ async function booklet(file: ArrayBuffer, perSheet: 2 | 4): Promise<PDFDocument>
   }
   // 4-up prints two consecutive 2-up sides on one sheet, cut in half after
   // printing.
+  if (perSheet === 2) return sides
   const order: number[][] = []
-  if (perSheet === 2) {
-    order.push(...sides)
-  } else {
-    for (let i = 0; i < sides.length; i += 2) {
-      order.push([...sides[i], ...(sides[i + 1] ?? [])])
-    }
+  for (let i = 0; i < sides.length; i += 2) {
+    order.push([...sides[i], ...(sides[i + 1] ?? [])])
   }
+  return order
+}
+
+/** Saddle-stitch booklet imposition: page order for folding. */
+async function booklet(file: ArrayBuffer, perSheet: 2 | 4): Promise<PDFDocument> {
+  if (perSheet !== 2 && perSheet !== 4) throw new Error('Booklet sheets must be 2-up or 4-up.')
+  const src = await loadSourcePdf(file)
+  const out = await PDFDocument.create()
+  const total = src.getPageCount()
+  const order = bookletOrder(total, perSheet)
   const sheetW = 842
   const sheetH = 595
   const cols = perSheet === 2 ? 2 : 4
@@ -257,11 +398,15 @@ export async function poster(
   tilesY: number,
   overlap: number,
 ): Promise<PDFDocument> {
-  const src = await PDFDocument.load(file, { ignoreEncryption: true })
+  if (!pages.length) throw new Error('Select at least one page to tile.')
+  int(tilesX, 'Tiles across', 1, 20)
+  int(tilesY, 'Tiles down', 1, 20)
+  num(overlap, 'Overlap', 0, 200)
+  const src = await loadSourcePdf(file)
+  pageList(pages, src.getPageCount())
   const out = await PDFDocument.create()
   for (const pageNum of pages) {
     const sourcePage = src.getPage(pageNum - 1)
-    if (!sourcePage) continue
     const source = await out.embedPage(sourcePage)
     const { width, height } = source
     const tileW = width / tilesX
@@ -286,47 +431,83 @@ export async function poster(
   return out
 }
 
-async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string>> {
+export async function runWorkerTaskDetailed(
+  task: WorkerTask,
+  onProgress?: (p: WorkerProgress) => void,
+): Promise<{ result: WorkerResult; note?: string }> {
+  const ctx: TaskContext = { replaced: [], notes: [], progress: onProgress }
+  const result = await dispatch(task, ctx)
+  const notes = [replacedNote(ctx.replaced), ...ctx.notes].filter(Boolean)
+  return notes.length ? { result, note: notes.join(' ') } : { result }
+}
+
+export async function runWorkerTask(
+  task: WorkerTask,
+  onProgress?: (p: WorkerProgress) => void,
+): Promise<WorkerResult> {
+  return (await runWorkerTaskDetailed(task, onProgress)).result
+}
+
+async function dispatch(task: WorkerTask, ctx: TaskContext): Promise<WorkerResult> {
   switch (task.type) {
     case 'merge': {
-      const doc = await merge(task.files)
-      return await doc.save()
+      const doc = await merge(task.files, task.names ?? [], ctx)
+      return saveChecked(doc)
     }
     case 'split': {
-      const docs = await split(task.file, task.groups)
-      return docs[0] ? await docs[0].save() : new Uint8Array()
+      // All groups in one call (M3): the file is transferred and parsed
+      // once, every part returned — no silent discarding (H11).
+      if (!task.groups.length || task.groups.some((g) => !g.length)) {
+        throw new Error('No pages were selected to split out.')
+      }
+      const docs = await split(task.file, task.groups, ctx)
+      const parts: Uint8Array[] = []
+      for (const doc of docs) parts.push(await saveChecked(doc))
+      return parts
     }
     case 'removePages': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const doc = await loadSourcePdf(task.file)
+      pageList(task.remove, doc.getPageCount())
       const remove = new Set(task.remove.map((p) => p - 1))
       const keep = doc.getPageIndices().filter((i) => !remove.has(i))
+      if (!keep.length) throw new Error('That would remove every page. Keep at least one page.')
       const out = await reorder(task.file, keep.map((i) => i + 1))
-      return await out.save()
+      return saveChecked(out)
     }
     case 'extractPages': {
       const out = await reorder(task.file, task.keep)
-      return await out.save()
+      return saveChecked(out)
     }
     case 'reorderPages': {
       const doc = await reorder(task.file, task.order)
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'rotate': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      num(task.angle, 'Rotation angle', -360, 360)
+      const doc = await loadSourcePdf(task.file)
+      pageList(task.pages, doc.getPageCount())
       const set = new Set(task.pages)
       doc.getPages().forEach((p, i) => {
         if (set.has(i + 1)) p.setRotation(degrees((p.getRotation().angle + task.angle) % 360))
       })
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'crop': {
+      num(task.box.x, 'Crop left', 0, 1)
+      num(task.box.y, 'Crop top', 0, 1)
+      num(task.box.w, 'Crop width', 0.001, 1)
+      num(task.box.h, 'Crop height', 0.001, 1)
+      if (task.box.x + task.box.w > 1.001 || task.box.y + task.box.h > 1.001) {
+        throw new Error('The crop box extends past the edge of the page. Draw it inside the page.')
+      }
       // box fractions are measured on the pdf.js preview of page 1, which
       // shows the page's CropBox through the page's /Rotate with Y down.
       // Convert per page through the inverse viewport transform:
       //   preview (0..vpW, 0..vpH, Y down) -> PDF space (Y up, CropBox origin)
       // A 90/270 rotation swaps the axes; the worker rotates the fractions
       // back into unrotated page space before applying them.
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const doc = await loadSourcePdf(task.file)
+      pageList(task.pages, doc.getPageCount())
       const set = new Set(task.pages)
       doc.getPages().forEach((p, i) => {
         if (!set.has(i + 1)) return
@@ -367,88 +548,79 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
         p.setCropBox(x, y, w, h)
         p.setMediaBox(x, y, w, h)
       })
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'nup': {
       const doc = await nup(task.file, task.per, task.landscape, task.margin)
-      return await doc.save()
-    }
-    case 'buildFromRenders': {
-      const doc = await PDFDocument.create()
-      for (const img of task.images) {
-        let image
-        try {
-          image = await doc.embedPng(img)
-        } catch {
-          image = await doc.embedJpg(img)
-        }
-        const isLandscape = image.width > image.height
-        const page = doc.addPage(isLandscape ? [842, 595] : [595, 842])
-        const { width, height } = page.getSize()
-        const scale = Math.min(width / image.width, height / image.height)
-        const w = image.width * scale
-        const h = image.height * scale
-        page.drawImage(image, { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h })
-      }
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'watermarkText': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
-      const out = await watermarkText(doc, task)
-      return await out.save()
+      const doc = await loadSourcePdf(task.file)
+      const out = await watermarkText(doc, task, ctx)
+      return saveChecked(out)
     }
     case 'watermarkImage': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const doc = await loadSourcePdf(task.file)
       const out = await watermarkImage(doc, task)
-      return await out.save()
+      return saveChecked(out)
     }
     case 'pageNumbers': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
-      const out = await pageNumbers(doc, task)
-      return await out.save()
+      const doc = await loadSourcePdf(task.file)
+      const out = await pageNumbers(doc, task, ctx)
+      return saveChecked(out)
     }
     case 'metadata': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const doc = await loadSourcePdf(task.file)
       const m = task.meta
+      for (const [key, value] of Object.entries(m)) {
+        if (typeof value !== 'string' || value.length > 10_000) {
+          throw new Error(`Metadata field "${key}" is too long.`)
+        }
+      }
       if (m.title !== undefined) doc.setTitle(m.title)
       if (m.author !== undefined) doc.setAuthor(m.author)
       if (m.subject !== undefined) doc.setSubject(m.subject)
       if (m.keywords !== undefined) doc.setKeywords(m.keywords.split(',').map((k) => k.trim()).filter(Boolean))
       if (m.creator !== undefined) doc.setCreator(m.creator)
       if (m.producer !== undefined) doc.setProducer(m.producer)
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'flatten': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      const doc = await loadSourcePdf(task.file)
       const form = doc.getForm()
       form.flatten()
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'toc': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
-      const out = await addToc(doc, task.entries)
-      return await out.save()
+      const doc = await loadSourcePdf(task.file)
+      const out = await addToc(doc, task.entries, ctx)
+      return saveChecked(out)
     }
     case 'booklet': {
       const doc = await booklet(task.file, task.perSheet)
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'poster': {
       const doc = await poster(task.file, task.pages, task.tilesX, task.tilesY, task.overlap)
-      return await doc.save()
+      return saveChecked(doc)
     }
     case 'bates': {
-      const doc = await PDFDocument.load(task.file, { ignoreEncryption: true })
+      int(task.start, 'Start number', 0, 1_000_000_000)
+      int(task.digits, 'Digits', 1, 12)
+      num(task.fontSize, 'Font size', 1, 200)
+      num(task.margin, 'Margin', 0, 500)
+      const prefix = safe(ctx, task.prefix)
+      const doc = await loadSourcePdf(task.file)
       const font = await doc.embedFont(StandardFonts.Helvetica)
       const pages = doc.getPages()
       pages.forEach((page, i) => {
-        const label = task.prefix + String(task.start + i).padStart(task.digits, '0')
+        const label = prefix + String(task.start + i).padStart(task.digits, '0')
         const { width, height } = page.getSize()
         const tw = font.widthOfTextAtSize(label, task.fontSize)
         const [x, y] = anchorPosition(task.position, width, height, tw, task.fontSize, task.margin)
         page.drawText(label, { x, y, size: task.fontSize, font, color: rgb(0.15, 0.15, 0.15) })
       })
-      return await doc.save()
+      return saveChecked(doc)
     }
     default:
       throw new Error('unknown task')
@@ -456,16 +628,30 @@ async function run(task: WorkerTask): Promise<Uint8Array | Record<string, string
 }
 
 if (typeof self !== 'undefined' && 'onmessage' in self) {
-  self.onmessage = async (e: MessageEvent<{ id: number; task: WorkerTask }>) => {
+  // Serialize tasks (M11): concurrent messages used to interleave on the
+  // single worker thread, competing for CPU/memory with nondeterministic
+  // completion. The client also queues; this is belt-and-braces.
+  let chain: Promise<unknown> = Promise.resolve()
+  self.onmessage = (e: MessageEvent<{ id: number; task: WorkerTask }>) => {
     const { id, task } = e.data
-    try {
-      const result = await run(task)
-      const resp: WorkerResponse = { ok: true, result }
-      self.postMessage({ id, ...resp })
-    } catch (err) {
-      const resp: WorkerResponse = { ok: false, error: err instanceof Error ? err.message : String(err) }
-      self.postMessage({ id, ...resp })
-    }
+    chain = chain.then(async () => {
+      try {
+        const { result, note } = await runWorkerTaskDetailed(task, (progress) => {
+          self.postMessage({ id, progress })
+        })
+        const resp: WorkerResponse = { ok: true, result, note }
+        // Transfer result buffers back instead of cloning them (M3).
+        const transfer: Transferable[] = []
+        if (result instanceof Uint8Array) transfer.push(result.buffer as ArrayBuffer)
+        else if (Array.isArray(result)) {
+          for (const part of result) transfer.push(part.buffer as ArrayBuffer)
+        }
+        self.postMessage({ id, ...resp }, { transfer })
+      } catch (err) {
+        const resp: WorkerResponse = { ok: false, error: describeError(err) }
+        self.postMessage({ id, ...resp })
+      }
+    })
   }
 }
 

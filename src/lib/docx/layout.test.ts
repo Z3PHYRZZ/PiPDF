@@ -177,3 +177,159 @@ describe('tables', () => {
     expect(ocr.vectorText).toBe(true)
   })
 })
+
+describe('critical regressions: columns and tables', () => {
+  const blockText = (b: ReturnType<typeof layoutPage>['blocks'][number]): string =>
+    b.kind === 'paragraph'
+      ? b.spans.map((s) => s.text).join('')
+      : b.kind === 'table'
+        ? b.cells.flat().map((spans) => spans.map((s) => s.text).join('')).join('|')
+        : 'image'
+
+  it('C1: two-column page keeps column-relative indents and column reading order', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const b = await doc.embedFont(StandardFonts.HelveticaBold)
+    p.drawText('Two Column Document Title Here', { x: 50, y: 780, size: 20, font: b })
+    // Left column has its own heading and starts lower than the right
+    // column: a y re-sort would interleave the columns row by row.
+    p.drawText('Left heading', { x: 50, y: 740, size: 14, font: b })
+    for (let i = 0; i < 8; i++) {
+      p.drawText(`Left column sentence number ${i + 1} with enough words.`, { x: 50, y: 712 - i * 16, size: 10, font: f })
+      p.drawText(`Right column sentence number ${i + 1} with more words.`, { x: 320, y: 740 - i * 16, size: 10, font: f })
+    }
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    expect(layout.columns).toBe(2)
+    expect(layout.blocks.some((blk) => blk.kind === 'table')).toBe(false)
+    const texts = layout.blocks.map(blockText)
+    const at = (needle: string) => texts.findIndex((t) => t.includes(needle))
+    expect(at('Two Column Document')).toBeLessThan(at('Left heading'))
+    expect(at('Left heading')).toBeLessThan(at('Left column sentence number 8'))
+    expect(at('Left column sentence number 8')).toBeLessThan(at('Right column sentence number 1'))
+    // Indents are relative to the Word column, not the page: nothing may
+    // approach the ~270pt page-relative indents that exploded the output.
+    for (const blk of layout.blocks) {
+      if (blk.kind !== 'paragraph') continue
+      expect(blk.leftIndent ?? 0).toBeLessThanOrEqual(12)
+      expect(blk.rightIndent ?? 0).toBeLessThanOrEqual(12)
+    }
+    expect(layout.margins.bottom).toBeLessThanOrEqual(72)
+  })
+
+  it('C2: two ruled tables with prose between stay two tables plus prose', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const ruled = (top: number, prefix: string) => {
+      for (const y of [top, top - 30, top - 60]) p.drawLine({ start: { x: 50, y }, end: { x: 350, y }, thickness: 1 })
+      for (const x of [50, 200, 350]) p.drawLine({ start: { x, y: top }, end: { x, y: top - 60 }, thickness: 1 })
+      p.drawText(`${prefix}A`, { x: 60, y: top - 20, size: 10, font: f })
+      p.drawText(`${prefix}B`, { x: 210, y: top - 20, size: 10, font: f })
+      p.drawText(`${prefix}C`, { x: 60, y: top - 50, size: 10, font: f })
+      p.drawText(`${prefix}D`, { x: 210, y: top - 50, size: 10, font: f })
+    }
+    ruled(720, 'T1')
+    p.drawText('Middle text between the tables here.', { x: 50, y: 620, size: 11, font: f })
+    ruled(580, 'T2')
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    const tables = layout.blocks.filter((blk) => blk.kind === 'table')
+    expect(tables).toHaveLength(2)
+    expect(tables.every((t) => t.kind === 'table' && t.source === 'lattice' && t.rows === 2 && t.cols === 2)).toBe(true)
+    const texts = layout.blocks.map(blockText)
+    expect(texts[0]).toContain('T1A')
+    expect(texts[1]).toContain('Middle text between the tables')
+    expect(texts[2]).toContain('T2A')
+  })
+
+  it('C2: heading above a table survives a margin rule extending past it', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const b = await doc.embedFont(StandardFonts.HelveticaBold)
+    p.drawText('Important Heading Above', { x: 60, y: 750, size: 16, font: b })
+    p.drawLine({ start: { x: 50, y: 770 }, end: { x: 50, y: 640 }, thickness: 1 })
+    for (const y of [700, 670, 640]) p.drawLine({ start: { x: 50, y }, end: { x: 350, y }, thickness: 1 })
+    for (const x of [200, 350]) p.drawLine({ start: { x, y: 700 }, end: { x, y: 640 }, thickness: 1 })
+    p.drawText('A1', { x: 60, y: 680, size: 10, font: f })
+    p.drawText('B1', { x: 210, y: 680, size: 10, font: f })
+    p.drawText('A2', { x: 60, y: 650, size: 10, font: f })
+    p.drawText('B2', { x: 210, y: 650, size: 10, font: f })
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    const texts = layout.blocks.map(blockText)
+    expect(texts[0]).toContain('Important Heading Above')
+    expect(texts.some((t) => t.includes('A1') && t.includes('B2'))).toBe(true)
+  })
+
+  it('C6: two borderless tables with prose between are both detected', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const rows1 = [['Name', 'Qty'], ['Apple', '3'], ['Pear', '7']]
+    rows1.forEach((r, i) => {
+      p.drawText(r[0], { x: 50, y: 720 - i * 20, size: 10, font: f })
+      p.drawText(r[1], { x: 250, y: 720 - i * 20, size: 10, font: f })
+    })
+    p.drawText('Some prose between borderless tables.', { x: 50, y: 640, size: 11, font: f })
+    const rows2 = [['City', 'Pop'], ['Oslo', '10'], ['Bergen', '20']]
+    rows2.forEach((r, i) => {
+      p.drawText(r[0], { x: 50, y: 600 - i * 20, size: 10, font: f })
+      p.drawText(r[1], { x: 250, y: 600 - i * 20, size: 10, font: f })
+    })
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    const tables = layout.blocks.filter((blk) => blk.kind === 'table')
+    expect(tables).toHaveLength(2)
+    const texts = layout.blocks.map(blockText)
+    expect(texts[0]).toContain('Apple')
+    expect(texts[1]).toContain('Some prose between')
+    expect(texts[2]).toContain('Bergen')
+  })
+
+  it('C6: right-aligned numeric column is detected and stays right-aligned', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const rows = [['Item', 'Amount'], ['Apple', '3.00'], ['Banana split', '1,234.50'], ['Cherry', '42.00']]
+    rows.forEach((r, i) => {
+      p.drawText(r[0], { x: 50, y: 720 - i * 20, size: 10, font: f })
+      p.drawText(r[1], { x: 450 - f.widthOfTextAtSize(r[1], 10), y: 720 - i * 20, size: 10, font: f })
+    })
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    expect(layout.columns).toBe(1)
+    const table = layout.blocks.find((blk) => blk.kind === 'table')
+    expect(table).toBeDefined()
+    if (table && table.kind === 'table') {
+      expect(table.rows).toBe(4)
+      expect(table.cols).toBe(2)
+      const cells = table.cells.flat().map((spans) => spans.map((s) => s.text).join(''))
+      expect(cells).toEqual(['Item', 'Amount', 'Apple', '3.00', 'Banana split', '1,234.50', 'Cherry', '42.00'])
+      expect(table.model?.filter((c) => c.col === 1).every((c) => c.align === 'right')).toBe(true)
+    }
+  })
+
+  it('C6: centred column is detected', async () => {
+    const doc = await PDFDocument.create()
+    const p = doc.addPage([595, 842])
+    const f = await doc.embedFont(StandardFonts.Helvetica)
+    const rows = [['Item', 'Grade'], ['Apple', 'A'], ['Banana', 'Excellent'], ['Cherry', 'B']]
+    rows.forEach((r, i) => {
+      p.drawText(r[0], { x: 50, y: 720 - i * 20, size: 10, font: f })
+      p.drawText(r[1], { x: 350 - f.widthOfTextAtSize(r[1], 10) / 2, y: 720 - i * 20, size: 10, font: f })
+    })
+    const [model] = await extractPdf(new Uint8Array(await doc.save()))
+    const layout = layoutPage(model)
+    const table = layout.blocks.find((blk) => blk.kind === 'table')
+    expect(table).toBeDefined()
+    if (table && table.kind === 'table') {
+      expect(table.cols).toBe(2)
+      const cells = table.cells.flat().map((spans) => spans.map((s) => s.text).join(''))
+      expect(cells).toEqual(['Item', 'Grade', 'Apple', 'A', 'Banana', 'Excellent', 'Cherry', 'B'])
+      expect(table.model?.filter((c) => c.col === 1).every((c) => c.align === 'center')).toBe(true)
+    }
+  })
+})

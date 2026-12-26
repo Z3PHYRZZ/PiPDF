@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileText, Download } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { Button, ErrorNote, Field, Segmented, inputCls } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { markdownToPdf, parseMarkdown } from '../lib/markdownToPdf'
@@ -18,6 +18,12 @@ Some paragraph text with **bold** and _italic_ words that wraps across the page.
 
 > A quoted line
 
+| Name | Age |
+| ---- | ---: |
+| Ana  |   3 |
+
+A [link](https://example.com) stays clickable.
+
 \`\`\`
 code block line
 \`\`\`
@@ -27,25 +33,37 @@ export default function MarkdownToPdfTool() {
   const [text, setText] = useState('')
   const [name, setName] = useState('document')
   const [pageSize, setPageSize] = useState<'a4' | 'letter'>('a4')
-  const [fontSize, setFontSize] = useState(11)
+  const [fontSize, setFontSize] = useState('11')
   const { running, error, result, run, reset } = useToolRun()
 
   const doRun = () =>
     run(async () => {
       if (!text.trim()) throw new Error('Paste or type some Markdown first.')
-      const out = await markdownToPdf(text, { pageSize, margin: 56, fontSize })
+      const size = Math.max(8, Math.min(18, Number(fontSize) || 11))
+      const out = await markdownToPdf(text, { pageSize, margin: 56, fontSize: size })
       const blocks = parseMarkdown(text).length
+      const notes = [`${blocks} blocks → ${out.pageCount} page(s).`]
+      if (out.linkCount) notes.push(`${out.linkCount} clickable link(s).`)
+      if (out.tableCount) notes.push(`${out.tableCount} table(s) rendered.`)
+      if (out.imagesOmitted) {
+        notes.push(`${out.imagesOmitted} image(s) shown as labelled placeholders — images are not fetched or embedded.`)
+      }
+      if (out.replacedChars) {
+        notes.push(
+          `${out.replacedChars} character(s) the PDF font cannot render (${out.replacedSamples.join(' ')}) were substituted — CJK/emoji need a Unicode font this tool does not embed yet.`,
+        )
+      }
       return {
         filename: `${(name || 'document').replace(/[^a-z0-9-_]/gi, '-')}.pdf`,
         bytes: out.bytes,
-        note: `${blocks} blocks → ${out.pageCount} page(s).`,
+        note: notes.join(' '),
       }
     })
 
   return (
     <ToolLayout
       title="Markdown to PDF"
-      description="Turn Markdown into a clean PDF: headings, lists, code, quotes."
+      description="Turn Markdown into a clean PDF: headings, bold/italic, links, tables, lists, code, quotes."
     >
       {result ? (
         <ResultCard result={result} onReset={reset} />
@@ -58,6 +76,11 @@ export default function MarkdownToPdfTool() {
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
+            <span className="block text-xs font-normal normal-case tracking-normal text-slate">
+              Headings, emphasis, links, tables, task lists and code render as formatted.
+              Images become labelled placeholders (never fetched). Latin-script text renders
+              fully; CJK, emoji and similar characters are substituted and reported.
+            </span>
           </Field>
           <div className="flex flex-wrap items-end gap-3">
             <Field label="File name">
@@ -84,7 +107,8 @@ export default function MarkdownToPdfTool() {
                 max={18}
                 className={`${inputCls} w-20`}
                 value={fontSize}
-                onChange={(e) => setFontSize(Math.max(8, Math.min(18, Number(e.target.value) || 11)))}
+                onChange={(e) => setFontSize(e.target.value)}
+                onBlur={() => setFontSize(String(Math.max(8, Math.min(18, Number(fontSize) || 11))))}
               />
             </Field>
           </div>

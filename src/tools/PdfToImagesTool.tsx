@@ -1,43 +1,81 @@
 import { useState } from 'react'
 import { FileText } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote, Field, Segmented } from '../components/ui'
-import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
-import { readBytes, loadPdfJs, renderPageToBlob, formatBytes } from '../lib/pdf'
-import { zipAndDownload } from '../lib/zip'
+import { ToolLayout, useToolRun, useFileInput, ResultCard } from '../components/ToolShell'
+import { readBytes, loadPdfJs, renderPageToBlob, formatBytes, outputName, clampRenderScale } from '../lib/pdf'
+import { zipEntries } from '../lib/zip'
+
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+}
 
 export default function PdfToImagesTool() {
-  const [file, setFile] = useState<File | null>(null)
   const [format, setFormat] = useState<'jpeg' | 'png' | 'webp'>('jpeg')
   const [dpi, setDpi] = useState(144)
-  const [numPages, setNumPages] = useState(0)
   const { running, progress, error, result, run, reset } = useToolRun()
+  // Tokened preload (M8): page count belongs to the current file only, a
+  // corrupt/encrypted file says so immediately instead of at Run (M6).
+  const { file, setFile, data: numPages, error: loadError } = useFileInput(async (f) => {
+    const doc = await loadPdfJs(await readBytes(f))
+    try {
+      return doc.numPages
+    } finally {
+      await doc.destroy().catch(() => {})
+    }
+  })
 
   const doRun = () =>
-    run(async (setProgress) => {
+    run(async (setProgress, signal) => {
       if (!file) throw new Error('Choose a PDF first.')
       setProgress('Loading PDF...')
       const bytes = await readBytes(file)
       const doc = await loadPdfJs(bytes)
-      const scale = dpi / 72
-      const ext = format === 'jpeg' ? 'jpg' : format
-      const mime = `image/${format}` as 'image/jpeg' | 'image/png' | 'image/webp'
-      const blobs: Blob[] = []
-      for (let i = 1; i <= doc.numPages; i++) {
-        setProgress(`Rendering page ${i} / ${doc.numPages}`)
-        blobs.push(await renderPageToBlob(doc, i, scale, mime, 0.92))
-      }
-      if (blobs.length === 1) {
-        return { filename: `page-1.${ext}`, bytes: null, blob: blobs[0] }
-      }
-      const zipBlob = await zipAndDownload(
-        blobs.map((b, i) => ({ name: `page-${i + 1}.${ext}`, data: b })),
-        'pdf-pages.zip',
-      )
-      return {
-        filename: 'pdf-pages.zip',
-        bytes: null,
-        blob: zipBlob,
-        note: `${doc.numPages} pages rendered at ${formatBytes(blobs.reduce((s, b) => s + b.size, 0))} total.`,
+      try {
+        const scale = dpi / 72
+        const mime = `image/${format}` as 'image/jpeg' | 'image/png' | 'image/webp'
+        const blobs: Blob[] = []
+        let clamped = false
+        for (let i = 1; i <= doc.numPages; i++) {
+          if (signal.aborted) throw new Error('Cancelled.')
+          setProgress(`Rendering page ${i} / ${doc.numPages}`)
+          const page = await doc.getPage(i)
+          const base = page.getViewport({ scale: 1 })
+          if (clampRenderScale(base.width, base.height, scale) < scale) clamped = true
+          blobs.push(await renderPageToBlob(doc, i, scale, mime, 0.92))
+        }
+        // Name from the actual encoded type: where WebP encoding is
+        // unsupported the canvas returns PNG bytes, which must not ship
+        // under a .webp name (M15).
+        const actualMime = blobs[0]?.type || mime
+        const ext = EXT_BY_MIME[actualMime] ?? 'png'
+        const notes: string[] = []
+        if (actualMime !== mime) {
+          notes.push(`This browser cannot encode ${format.toUpperCase()}, so pages were saved as ${ext.toUpperCase()} instead.`)
+        }
+        if (clamped) {
+          notes.push('Some pages were rendered below the requested DPI to stay within browser canvas limits.')
+        }
+        if (blobs.length === 1) {
+          return {
+            filename: outputName(file.name, 'p1', ext),
+            bytes: null,
+            blob: blobs[0],
+            note: notes.join(' ') || undefined,
+          }
+        }
+        const zipBlob = await zipEntries(
+          blobs.map((b, i) => ({ name: outputName(file.name, `p${i + 1}`, ext), data: b })),
+        )
+        return {
+          filename: outputName(file.name, 'pages', 'zip'),
+          bytes: null,
+          blob: zipBlob,
+          note: `${doc.numPages} pages rendered at ${formatBytes(blobs.reduce((s, b) => s + b.size, 0))} total. ${notes.join(' ')}`.trim(),
+        }
+      } finally {
+        await doc.destroy().catch(() => {})
       }
     })
 
@@ -48,18 +86,12 @@ export default function PdfToImagesTool() {
       ) : (
         <div className="space-y-5">
           {!file ? (
-            <Dropzone
-              accept="application/pdf"
-              multiple={false}
-              onFiles={(f) => {
-                setFile(f[0])
-                readBytes(f[0]).then(loadPdfJs).then((d) => setNumPages(d.numPages)).catch(() => {})
-              }}
-            />
+            <Dropzone accept="application/pdf" multiple={false} onFiles={(f) => setFile(f[0])} />
           ) : (
             <>
               <FileChips files={[file]} onClear={() => setFile(null)} />
-              {numPages > 0 && (
+              {loadError && <ErrorNote message={loadError} />}
+              {!!numPages && (
                 <p className="flex items-center gap-2 text-sm text-slate">
                   <FileText className="h-4 w-4" /> {numPages} pages
                 </p>
@@ -87,7 +119,7 @@ export default function PdfToImagesTool() {
               </Field>
               {progress && <p className="animate-pulse-soft text-sm text-clay">{progress}</p>}
               {error && <ErrorNote message={error} />}
-              <Button onClick={doRun} loading={running}>
+              <Button onClick={doRun} loading={running} disabled={!!loadError}>
                 Convert to {format.toUpperCase()}
               </Button>
             </>

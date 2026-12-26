@@ -11,6 +11,16 @@ export type SpanStyle = {
   bold: boolean
   italic: boolean
   serif: boolean
+  /** Raised small span (footnote marker, exponent) relative to its line. */
+  superScript?: boolean
+  /** Lowered small span (chemical formula, index) relative to its line. */
+  subScript?: boolean
+  underline?: boolean
+  strike?: boolean
+  /** External hyperlink target when the span sits inside a link annotation. */
+  link?: string
+  /** Footnote body spans when this span is a matched footnote marker. */
+  footnoteSpans?: Span[]
 }
 
 export type Span = SpanStyle & {
@@ -91,6 +101,20 @@ export type PageModel = {
   /** Number of small filled paths, a signal for text drawn as vector outlines. */
   glyphPaths?: number
   charCount: number
+  /** External link annotations (bounds in points, top-left origin). */
+  links?: { x: number; y: number; width: number; height: number; uri: string }[]
+  /** Internal (go-to-page) link count: disclosed, not reproduced as hyperlinks. */
+  internalLinks?: number
+  /** Form-field values recovered as plain text (password fields excluded). */
+  formFields?: { name: string; value: string; x: number; y: number; width: number; height: number }[]
+  /** Visible non-link annotations/comments that are not carried into the DOCX. */
+  annotationCount?: number
+  /** Images too small or masked to reproduce; disclosed instead of silently dropped. */
+  droppedImages?: number
+  /** Non-fatal extraction failures on this page, disclosed in result notes. */
+  warnings?: string[]
+  /** Private-use/replacement glyphs (broken ToUnicode), disclosed. */
+  suspiciousChars?: number
 }
 
 export type TableCellModel = {
@@ -109,6 +133,8 @@ export type TableCellModel = {
   borderColors?: [Rgb, Rgb, Rgb, Rgb]
   /** Row height in points when known (lattice/stream geometry). */
   height?: number
+  /** Cell text alignment when detected (e.g. right-aligned numeric column). */
+  align?: 'left' | 'center' | 'right'
 }
 
 export type TableModel = {
@@ -131,6 +157,8 @@ export type TableModel = {
   source?: 'lattice' | 'stream'
   /** Vertical space before the table in points (used when adjacent to a table). */
   spaceBefore?: number
+  /** Column region on a two-column page: 'full' spans the page, 'left'/'right' sit in a Word column. */
+  column?: 'full' | 'left' | 'right' | 'col0' | 'col1' | 'col2'
 }
 
 export type ParagraphBlock = {
@@ -149,9 +177,13 @@ export type ParagraphBlock = {
   /** Line spacing multiple relative to the font's single line height. */
   lineSpacing?: number
   firstLineIndent: number
-  /** Left/right indents in points relative to the page margin. */
+  /** Left/right indents in points relative to the containing column (or page margin when single-column). */
   leftIndent?: number
   rightIndent?: number
+  /** Column region on a two-column page: 'full' spans the page, 'left'/'right' sit in a Word column. */
+  column?: 'full' | 'left' | 'right' | 'col0' | 'col1' | 'col2'
+  /** Word list membership when the paragraph came from a bulleted/numbered item. */
+  list?: 'bullet' | 'number'
 }
 
 export type ImageLayoutBlock = {
@@ -165,6 +197,8 @@ export type ImageLayoutBlock = {
   spaceBefore?: number
   /** True when the image overlaps no text and should be anchored at its coordinates. */
   floating: boolean
+  /** Column region on a two-column page: 'full' spans the page, 'left'/'right' sit in a Word column. */
+  column?: 'full' | 'left' | 'right' | 'col0' | 'col1' | 'col2'
 }
 
 export type Block = ParagraphBlock | ImageLayoutBlock | TableModel
@@ -183,6 +217,8 @@ export type PageAnalysis = {
   imageCount: number
   columnCount: number
   complexity: number
+  /** Fraction of the page area covered by extracted text-line boxes (0-1). */
+  textCoverage?: number
 }
 
 export type PageLayout = {
@@ -194,6 +230,12 @@ export type PageLayout = {
   /** Margins in points derived from the content inliers. */
   margins: { top: number; right: number; bottom: number; left: number }
   columns: number
+  /** Detected Word column widths in points (two-column pages). */
+  columnWidths?: number[]
+  /** Detected gutter between Word columns in points (two-column pages). */
+  columnSpace?: number
+  /** Degradations the user should review (merged into the page analysis by convert). */
+  notes?: string[]
 }
 
 export type DocxPreviewPage = {

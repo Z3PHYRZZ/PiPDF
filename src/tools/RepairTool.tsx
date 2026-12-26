@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Wrench, Download } from 'lucide-react'
+import { Wrench } from 'lucide-react'
 import { Dropzone, FileChips, Button, ErrorNote } from '../components/ui'
 import { ToolLayout, useToolRun, ResultCard } from '../components/ToolShell'
 import { readBytes, loadPdfLib } from '../lib/pdf'
-import { repairPdfWithQpdf } from '../lib/qpdf'
+import { repairPdfWithQpdf, QpdfError } from '../lib/qpdf'
 
 export default function RepairTool() {
   const [file, setFile] = useState<File | null>(null)
@@ -19,6 +19,9 @@ export default function RepairTool() {
       try {
         out = await repairPdfWithQpdf(bytes)
       } catch (qpdfError) {
+        // Encrypted / not-a-PDF verdicts are final: the pdf-lib fallback
+        // cannot fix either, and wrapping them buries the Unlock route.
+        if (qpdfError instanceof QpdfError && qpdfError.code !== 'failed') throw qpdfError
         // Fall back to pdf-lib: it can often re-serialize a file whose xref is
         // only mildly broken.
         try {

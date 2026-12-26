@@ -57,9 +57,9 @@ describe('parseMarkdown', () => {
     const blocks = parseMarkdown('# Title\n\nSome text.\n\n- one\n- two\n\n1. a\n2. b\n\n```\ncode\n```\n\n---')
     const kinds = blocks.map((b) => b.kind)
     expect(kinds).toEqual(['heading', 'paragraph', 'list', 'list', 'code', 'rule'])
-    const firstList = blocks[2] as { kind: 'list'; ordered: boolean; items: string[] }
+    const firstList = blocks[2] as { kind: 'list'; ordered: boolean; items: { text: string }[] }
     expect(firstList.ordered).toBe(false)
-    expect(firstList.items).toEqual(['one', 'two'])
+    expect(firstList.items.map((item) => item.text)).toEqual(['one', 'two'])
   })
 })
 
@@ -72,5 +72,47 @@ describe('markdownToPdf', () => {
     const back = await PDFDocument.load(bytes)
     expect(back.getPageCount()).toBe(pageCount)
     expect(back.getPage(0).getWidth()).toBe(595)
+  })
+})
+
+describe('markdownToPdf non-WinAnsi input', () => {
+  const opts = { pageSize: 'a4' as const, margin: 56, fontSize: 11 }
+
+  it('does not crash on CJK and reports the substitutions', async () => {
+    const out = await markdownToPdf('# 你好世界\n\nBody text.', opts)
+    expect(out.bytes.length).toBeGreaterThan(500)
+    expect(out.replacedChars).toBe(4)
+    expect(out.replacedSamples).toContain('你')
+    const back = await PDFDocument.load(out.bytes)
+    expect(back.getPageCount()).toBe(1)
+  })
+
+  it('does not crash on emoji, Greek or math symbols anywhere in the document', async () => {
+    const md = [
+      '# Hello 👋 ✓ →',
+      '',
+      '- αβγ item ≥ 5',
+      '- second ≠ first',
+      '',
+      '> quote with ★ star',
+      '',
+      '```',
+      'const s = "你好" // comment ✓',
+      '```',
+    ].join('\n')
+    const out = await markdownToPdf(md, opts)
+    expect(out.bytes.length).toBeGreaterThan(500)
+    expect(out.replacedChars).toBeGreaterThan(0)
+  })
+
+  it('keeps accented Latin and curly punctuation unsubstituted', async () => {
+    const out = await markdownToPdf('# Café — “quoted” • naïve façade', opts)
+    expect(out.replacedChars).toBe(0)
+  })
+
+  it('de-accents letters outside WinAnsi instead of dropping them', async () => {
+    const out = await markdownToPdf('Kuala Lumpur ābc şeker', opts)
+    expect(out.replacedChars).toBe(2)
+    expect(out.replacedSamples).toEqual(expect.arrayContaining(['ā', 'ş']))
   })
 })

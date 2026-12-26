@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Link, useParams, useNavigate } from 'react-router-dom'
-import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { Suspense } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import { Home } from './pages/Home'
 import { Shell } from './pages/Shell'

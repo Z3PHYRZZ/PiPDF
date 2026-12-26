@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef } from 'pdf-lib'
+import { EncryptedPdfError, isEncryptedError } from './errors'
 
 export type SanitizeKey = 'metadata' | 'annotations' | 'javascript' | 'attachments' | 'links' | 'thumbnails'
 
@@ -93,7 +94,14 @@ export function sanitizeDocument(doc: PDFDocument, selected: Set<string>): strin
 }
 
 export async function sanitizePdf(bytes: ArrayBuffer | Uint8Array, selected: Set<string>): Promise<SanitizeResult> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  let doc: PDFDocument
+  try {
+    doc = await PDFDocument.load(bytes, { updateMetadata: false })
+  } catch (e) {
+    if (isEncryptedError(e)) throw new EncryptedPdfError()
+    throw e
+  }
+  if (doc.isEncrypted) throw new EncryptedPdfError()
   const removed = sanitizeDocument(doc, selected)
   return { bytes: await doc.save({ useObjectStreams: true }), removed }
 }
