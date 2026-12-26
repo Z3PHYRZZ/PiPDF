@@ -49,7 +49,7 @@ function loadQpdf(): Promise<QpdfModule> {
 }
 
 function tmpPath(ext: string): string {
-  return `/pipdf-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+  return `/dpdf-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
 }
 
 /**

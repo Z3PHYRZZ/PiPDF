@@ -1,4 +1,4 @@
-# PiPDF — system map
+# DPDF — system map
 
 The app is a registry-driven tool suite. One manifest drives the home grid, category tabs, search and footer; one component per tool; shared shells and libraries below. This map answers "what is this" and "what else moves" without slurping the tree.
 

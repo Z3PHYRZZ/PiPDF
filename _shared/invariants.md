@@ -1,4 +1,4 @@
-# PiPDF invariants — do not regress
+# DPDF invariants — do not regress
 
 Hard-won facts from building the 39 tools. Every one was a real bug or a deliberate design decision. If your change touches one of these areas, re-read the section and keep the behaviour. Source of truth: this file; historical detail in `docs/plans/` and git log.
 

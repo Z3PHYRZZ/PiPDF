@@ -1,4 +1,4 @@
-# PiPDF
+# DPDF
 
 Every PDF tool you need, in one place. Everything runs in your browser: files are read into the tab, processed locally, and downloaded from memory. Nothing is uploaded to a server, and there is no account, watermark or paywall.
 

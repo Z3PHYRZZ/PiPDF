@@ -1,4 +1,4 @@
-# PiPDF — Design
+# DPDF — Design
 
 Date: 2026-12-09
 Status: awaiting approval
@@ -30,7 +30,7 @@ Serverless PDF work means no bandwidth bill, no file-retention liability, no sca
 ## Architecture
 
 ```
-PiPDF/
+DPDF/
   src/
     app/            routes, layout, theme
     tools/          one folder per tool: meta.ts + Component.tsx + worker.ts

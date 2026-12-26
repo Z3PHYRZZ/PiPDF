@@ -42,7 +42,7 @@ function Header() {
           </span>
           <a
             className="flex h-11 items-center gap-1.5 rounded-pill px-4 text-sm font-medium text-ink transition hover:bg-bone"
-            href="https://github.com/Z3PHYRZZ/PiPDF"
+            href="https://github.com/Z3PHYRZZ/DPDF"
             target="_blank"
             rel="noreferrer"
           >
@@ -95,7 +95,7 @@ function Footer() {
           ))}
         </div>
         <div className="mt-12 flex flex-col gap-3 border-t border-white/15 pt-6 text-sm text-[#9b9997] sm:flex-row sm:items-center sm:justify-between">
-          <p>PiPDF, free PDF tools that never upload your files.</p>
+          <p>DPDF, free PDF tools that never upload your files.</p>
           <a className="underline transition hover:text-[#f3f0ee]" href="https://github.com/Z3PHYRZZ">
             Built by Z3PHYRZZ
           </a>

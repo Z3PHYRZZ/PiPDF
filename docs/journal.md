@@ -1,4 +1,4 @@
-# PiPDF — Journal
+# DPDF — Journal
 
 Status log, newest entry last. Structure and routing live in [../AGENTS.md](../AGENTS.md) and [../CONTEXT.md](../CONTEXT.md).
 
@@ -6,9 +6,9 @@ Status log, newest entry last. Structure and routing live in [../AGENTS.md](../A
 Client-side PDF tool web app (mypdf.my equivalent), deployable to any free static host, for personal + friends use.
 
 ## Key paths
-- Project: `D:\GitHub\PiPDF`
-- Repo: https://github.com/Z3PHYRZZ/PiPDF
-- Design doc: `docs/specs/2026-12-09-pipdf-design.md`
+- Project: `D:\GitHub\DPDF`
+- Repo: https://github.com/Z3PHYRZZ/DPDF
+- Design doc: `docs/specs/2026-12-09-dpdf-design.md`
 - Phased plan: `_archive/PLAN.md` (all phases shipped)
 - Invariants: `../_shared/invariants.md`
 

@@ -371,7 +371,7 @@ export async function convertPdfToDocx(
     let html: string
     if (strategy === 'visual') {
       const img = visual && previewImages ? `data:image/png;base64,${bytesToBase64(visual.png)}` : ''
-      html = `<div class="pipdf-preview-page" style="position:relative;width:${layout.page.width}pt;height:${layout.page.height}pt;background:#fff;overflow:hidden;">${
+      html = `<div class="dpdf-preview-page" style="position:relative;width:${layout.page.width}pt;height:${layout.page.height}pt;background:#fff;overflow:hidden;">${
         img ? `<img src="${img}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;" />` : ''
       }</div>`
     } else {

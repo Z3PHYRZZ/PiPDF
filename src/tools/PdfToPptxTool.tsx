@@ -35,8 +35,8 @@ export default function PdfToPptxTool() {
         pageSizes.push({ width: vp.width, height: vp.height })
       }
       const choice = chooseSlideLayout(pageSizes)
-      pptx.defineLayout({ name: 'PIPDF', width: choice.width, height: choice.height })
-      pptx.layout = 'PIPDF'
+      pptx.defineLayout({ name: 'DPDF', width: choice.width, height: choice.height })
+      pptx.layout = 'DPDF'
       const W = choice.width
       const H = choice.height
 

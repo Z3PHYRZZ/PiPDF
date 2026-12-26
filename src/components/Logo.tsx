@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-/* The mark: signal-orange square with the cream pi glyph (DESIGN.md §2).
+/* The mark: signal-orange square with the cream D glyph (DESIGN.md §2).
    Used in the header next to the wordmark and as the favicon. */
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
@@ -19,21 +19,21 @@ export function LogoMark({ size = 28 }: { size?: number }) {
           fill="#f3f0ee"
           textAnchor="middle"
         >
-          π
+          D
         </text>
       </svg>
     </span>
   )
 }
 
-/* Wordmark + mark. The pi glyph in signal orange is the single brand
+/* Wordmark + mark. The D glyph in signal orange is the single brand
    gesture; the name carries the rest. */
 export function Wordmark() {
   return (
-    <Link to="/" className="flex items-center gap-2" aria-label="PiPDF home">
+    <Link to="/" className="flex items-center gap-2" aria-label="DPDF home">
       <LogoMark size={28} />
       <span className="flex items-baseline gap-0.5">
-        <span className="text-xl font-medium tracking-[-0.02em] text-ink">Pi</span>
+        <span className="text-xl font-medium tracking-[-0.02em] text-ink">D</span>
         <span className="text-xl font-medium tracking-[-0.02em] text-signal">PDF</span>
       </span>
     </Link>

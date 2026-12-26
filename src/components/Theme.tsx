@@ -10,7 +10,7 @@ const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
 
 function initial(): Theme {
   try {
-    const saved = localStorage.getItem('pipdf-theme')
+    const saved = localStorage.getItem('dpdf-theme') ?? localStorage.getItem('pipdf-theme')
     if (saved === 'light' || saved === 'dark') return saved
   } catch {
     /* storage unavailable */
@@ -23,7 +23,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     try {
-      localStorage.setItem('pipdf-theme', theme)
+      localStorage.setItem('dpdf-theme', theme)
     } catch {
       /* storage unavailable */
     }

@@ -5,7 +5,7 @@
 @import '@fontsource/sofia-sans/700.css';
 
 /*
-  PiPDF design tokens, from DESIGN.md (Mastercard direction).
+  DPDF design tokens, from DESIGN.md (Mastercard direction).
   One-font system: Sofia Sans (MarkForMC stand-in). Weights 450 not shipped;
   body uses 400 with letter-spacing -0.005em to compensate (DESIGN.md note).
   Palette: 3 core (canvas, lifted, ink) + 1 accent (signal orange). Brand
