@@ -101,3 +101,99 @@ export async function mergePdfs(
   if (outline.length > 1) setOutline(out, outline)
   return { bytes: await out.save({ useObjectStreams: true }), pages }
 }
+
+type WarningRule = {
+  pattern: RegExp
+  severity: number
+  render: (total: number, extras: Set<string>) => string
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// Counted warnings repeat per file in a batch ("text overflows in 84
+// shapes; … in 195 shapes; … in 49 shapes"), which is unreadable,
+// especially on mobile. Aggregate identical types into one line with
+// the total, ordered by how much the user should care.
+const WARNING_RULES: WarningRule[] = [
+  {
+    pattern: /^text overflows its box in (\d+) shapes?$/,
+    severity: 0,
+    render: (n) => `text overflows its box in ${plural(n, 'shape')}`,
+  },
+  {
+    pattern: /^(\d+) characters? could not be represented in the PDF font and (?:was|were) replaced with "\?"$/,
+    severity: 1,
+    render: (n) =>
+      `${plural(n, 'character')} could not be represented in the PDF font and ${n === 1 ? 'was' : 'were'} replaced with "?"`,
+  },
+  {
+    pattern: /^(\d+) images? could not be embedded(?: \(([^)]+)\))? and (?:was|were) omitted$/,
+    severity: 2,
+    render: (n, extras) =>
+      `${plural(n, 'image')} could not be embedded${extras.size ? ` (${[...extras].join(', ')})` : ''} and ${n === 1 ? 'was' : 'were'} omitted`,
+  },
+  {
+    pattern: /^(\d+) chart\/SmartArt\/objects? not reproduced$/,
+    severity: 3,
+    render: (n) => `${plural(n, 'chart/SmartArt/object')} not reproduced`,
+  },
+  {
+    pattern: /^(\d+) embedded objects? not reproduced$/,
+    severity: 3,
+    render: (n) => `${plural(n, 'embedded object')} not reproduced`,
+  },
+  {
+    pattern: /^speaker notes on (\d+) slides? not printed$/,
+    severity: 4,
+    render: (n) => `speaker notes on ${plural(n, 'slide')} not printed`,
+  },
+  {
+    pattern: /^(\d+) shape\/image effects? not reproduced$/,
+    severity: 5,
+    render: (n) => `${plural(n, 'shape/image effect')} not reproduced`,
+  },
+  {
+    pattern: /^(\d+) image effects? \(duotone\/grayscale\/brightness\) not reproduced$/,
+    severity: 5,
+    render: (n) => `${plural(n, 'image effect')} (duotone/grayscale/brightness) not reproduced`,
+  },
+  {
+    pattern: /^(\d+) links? could not be reproduced \(unsafe or unresolved target\)$/,
+    severity: 6,
+    render: (n) => `${plural(n, 'link')} could not be reproduced (unsafe or unresolved target)`,
+  },
+  {
+    pattern: /^(\d+) Greek\/Cyrillic characters? transliterated to Latin letters$/,
+    severity: 7,
+    render: (n) => `${plural(n, 'Greek/Cyrillic character')} transliterated to Latin letters`,
+  },
+]
+
+/**
+ * Merge per-file converter warnings for a batch result note: counted
+ * warnings of the same type sum into one line, identical notes
+ * dedupe, and the rest keep their order after the counted ones.
+ */
+export function aggregateWarnings(warnings: string[]): string[] {
+  const totals = new Map<number, { total: number; extras: Set<string> }>()
+  const rest: string[] = []
+  for (const warning of warnings) {
+    // safeTextWarning joins its two counts with "; " in one string.
+    for (const part of warning.split('; ')) {
+      const ruleIndex = WARNING_RULES.findIndex((rule) => rule.pattern.test(part))
+      if (ruleIndex === -1) {
+        if (!rest.includes(part)) rest.push(part)
+        continue
+      }
+      const match = WARNING_RULES[ruleIndex].pattern.exec(part)!
+      const entry = totals.get(ruleIndex) ?? { total: 0, extras: new Set<string>() }
+      entry.total += Number(match[1])
+      if (match[2]) for (const extra of match[2].split(', ')) entry.extras.add(extra)
+      totals.set(ruleIndex, entry)
+    }
+  }
+  const counted = [...totals.entries()]
+    .sort((a, b) => WARNING_RULES[a[0]].severity - WARNING_RULES[b[0]].severity)
+    .map(([index, entry]) => WARNING_RULES[index].render(entry.total, entry.extras))
+  return [...counted, ...rest]
+}
