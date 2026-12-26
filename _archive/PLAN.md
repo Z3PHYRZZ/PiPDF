@@ -1,12 +1,12 @@
-# PiPDF — Implementation Plan
+# DoPDF — Implementation Plan
 
-Design doc: `docs/specs/2026-12-09-pipdf-design.md`
+Design doc: `docs/specs/2026-12-09-dopdf-design.md`
 Stack: Vite + React 18 + TS + Tailwind v4 + pdf-lib + pdf.js + mupdf-wasm + qpdf-wasm + tesseract.js
 Deploy: Vercel (user's account, already set up). Static output, no server functions needed.
 
 ## Phase 0 — Scaffold & spike (gate: deployable skeleton + WASM proof)
 
-1. `npm create vite@latest . -- --template react-ts` inside `D:\GitHub\PiPDF`; add Tailwind v4, react-router.
+1. `npm create vite@latest . -- --template react-ts` inside `D:\GitHub\DoPDF`; add Tailwind v4, react-router.
 2. Folder structure: `src/app`, `src/tools`, `src/lib`, `src/components`, `src/workers`. Tool manifest module (id, name, category, description, icon, component loader).
 3. Home page: hero, drop zone, category tabs, search, tool grid rendered from manifest.
 4. `ToolShell` component: dropzone, options slot, run, progress, result card (download / zip download / start over).

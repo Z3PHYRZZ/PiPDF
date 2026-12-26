@@ -1,4 +1,4 @@
-declare module '@jspawn/qpdf-wasm/qpdf.mjs' {
+declare module '@jspawn/qpdf-wasm/qpdf.js' {
   const factory: (opts?: { locateFile?: (file: string) => string; [k: string]: unknown }) => Promise<{
     FS: {
       writeFile: (path: string, data: Uint8Array) => void

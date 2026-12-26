@@ -124,7 +124,7 @@ function paragraphBlock(docx: DocxModule, block: ParagraphBlock, availableWidthP
     // in Word, and table-first pages never got one at all.
     pageBreakBefore: undefined,
     numbering: block.list
-      ? { reference: block.list === 'bullet' ? 'pipdf-bullet' : 'pipdf-number', level: 0 }
+      ? { reference: block.list === 'bullet' ? 'dopdf-bullet' : 'dopdf-number', level: 0 }
       : undefined,
     bidirectional: isRtlText(block.spans.map((sp) => sp.text).join('')) || undefined,
   })
@@ -565,7 +565,7 @@ export async function buildDocx(
     numbering: {
       config: [
         {
-          reference: 'pipdf-bullet',
+          reference: 'dopdf-bullet',
           levels: [
             {
               level: 0,
@@ -577,7 +577,7 @@ export async function buildDocx(
           ],
         },
         {
-          reference: 'pipdf-number',
+          reference: 'dopdf-number',
           levels: [
             {
               level: 0,

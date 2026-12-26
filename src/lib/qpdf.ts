@@ -1,4 +1,4 @@
-import qpdfFactory from '@jspawn/qpdf-wasm/qpdf.mjs'
+import qpdfFactory from '@jspawn/qpdf-wasm/qpdf.js'
 import wasmUrl from '@jspawn/qpdf-wasm/qpdf.wasm?url'
 import { ENCRYPTED_PDF_MESSAGE, looksEncryptedPdf, looksLikePdf } from './errors'
 
@@ -49,7 +49,7 @@ function loadQpdf(): Promise<QpdfModule> {
 }
 
 function tmpPath(ext: string): string {
-  return `/pipdf-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+  return `/dopdf-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
 }
 
 /**
@@ -181,8 +181,8 @@ export async function encryptPdf(
       '--print=low',
       '--modify=none',
       '--extract=n',
-      '--annotate=disabled',
-      '--form=disabled',
+      '--annotate=n',
+      '--form=n',
       '--',
       '%IN%',
       '%OUT%',

@@ -1,36 +1,49 @@
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
-import { runQpdfWith } from './qpdf'
-// @ts-ignore no types
-import qpdfFactory from '@jspawn/qpdf-wasm/qpdf.mjs'
 
-describe('real qpdf wasm through runQpdfWith', () => {
-  it('encrypt/decrypt/wrong-password/already-encrypted', async () => {
-    const wasmPath = fileURLToPath(new URL('../../node_modules/@jspawn/qpdf-wasm/qpdf.wasm', import.meta.url))
-    const wasmBinary = readFileSync(wasmPath)
-    let stderr: string[] = []
-    const q = await qpdfFactory({
-      noInitialRun: true, wasmBinary, print: () => {}, printErr: (s: string) => stderr.push(s),
-      locateFile: () => wasmPath,
-      instantiateWasm: (imports: any, success: any) => {
-        WebAssembly.instantiate(wasmBinary, imports).then((r) => success(r.instance, r.module))
-        return {}
-      },
-    })
-    const doc = await PDFDocument.create(); doc.addPage([200, 200])
+// vi.mock is hoisted above static imports, so the factory loads these itself.
+vi.mock('@jspawn/qpdf-wasm/qpdf.js', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const actual = await vi.importActual<{ default: (opts?: Record<string, unknown>) => Promise<unknown> }>(
+    '@jspawn/qpdf-wasm/qpdf.js',
+  )
+  const wasmPath = fileURLToPath(new URL('../../node_modules/@jspawn/qpdf-wasm/qpdf.wasm', import.meta.url))
+  const wasmBinary = readFileSync(wasmPath)
+  return {
+    default: (opts: Record<string, unknown> = {}) =>
+      actual.default({
+        ...opts,
+        wasmBinary,
+        locateFile: () => wasmPath,
+        instantiateWasm: (imports: WebAssembly.Imports, success: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => {
+          WebAssembly.instantiate(wasmBinary, imports).then((r) => success(r.instance, r.module))
+          return {}
+        },
+      }),
+  }
+})
+
+import { decryptPdf, encryptPdf, repairPdfWithQpdf } from './qpdf'
+
+describe('real qpdf wasm through public API', () => {
+  it('encrypt/decrypt/wrong-password/already-encrypted/repair', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([200, 200])
     const plain = await doc.save()
-    const run = (op: any, args: string[], input: Uint8Array) => {
-      stderr = []
-      return runQpdfWith(q as any, op, args, input, `/out-${Math.random()}.pdf`, () => stderr.join('\n'))
-    }
-    const enc = run('encrypt', ['--encrypt', 'secret', 'secret', '256', '--', '%IN%', '%OUT%'], plain)
+
+    const enc = await encryptPdf(plain, 'secret', '')
     expect(enc.length).toBeGreaterThan(0)
-    expect(() => run('decrypt', ['--decrypt', '--password=wrong', '--', '%IN%', '%OUT%'], enc)).toThrow(/Wrong password/)
-    expect(() => run('encrypt', ['--encrypt', 'x', 'x', '256', '--', '%IN%', '%OUT%'], enc)).toThrow(/already password-protected/)
-    const dec = run('decrypt', ['--decrypt', '--password=secret', '--', '%IN%', '%OUT%'], enc)
+    expect(enc).not.toEqual(plain)
+
+    await expect(decryptPdf(enc, 'wrong')).rejects.toMatchObject({ code: 'wrong-password' })
+    await expect(encryptPdf(enc, 'x', 'x')).rejects.toMatchObject({ code: 'already-encrypted' })
+    await expect(repairPdfWithQpdf(enc)).rejects.toMatchObject({ code: 'encrypted' })
+
+    const dec = await decryptPdf(enc, 'secret')
     expect((await PDFDocument.load(dec)).getPageCount()).toBe(1)
-    expect(() => run('repair', ['--', '%IN%', '%OUT%'], enc)).toThrow(/Unlock/)
+
+    const repaired = await repairPdfWithQpdf(plain)
+    expect((await PDFDocument.load(repaired)).getPageCount()).toBe(1)
   })
 })

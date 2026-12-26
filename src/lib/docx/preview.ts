@@ -57,7 +57,7 @@ export function layoutToPreviewHtml(layout: PageLayout, options: PreviewOptions 
   const contentWidth = Math.max(72, width - layout.margins.left - layout.margins.right)
   const parts: string[] = []
   parts.push(
-    `<div class="pipdf-preview-page" style="position:relative;width:${width}pt;height:${height}pt;background:#fff;overflow:hidden;">`,
+    `<div class="dopdf-preview-page" style="position:relative;width:${width}pt;height:${height}pt;background:#fff;overflow:hidden;">`,
   )
   for (const block of layout.blocks) {
     if (block.kind === 'paragraph') {

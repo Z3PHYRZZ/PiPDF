@@ -26,7 +26,7 @@ Source spec: `next.odt` (2026-12-17). Status: **proposal, awaiting approval.**
 
 ## 2. Capability check for the spec's stack
 
-The spec names PyMuPDF + pdf2docx + python-docx. That is a Python stack; PiPDF is browser-only static (Vercel static output, no server functions). Constraint §10 says explain any backend before implementing.
+The spec names PyMuPDF + pdf2docx + python-docx. That is a Python stack; DoPDF is browser-only static (Vercel static output, no server functions). Constraint §10 says explain any backend before implementing.
 
 **Verified in this repo (probe run with `mupdf` 1.28.6, Node):**
 

@@ -1,4 +1,4 @@
-# PiPDF — Journal
+# DoPDF — Journal
 
 Status log, newest entry last. Structure and routing live in [../AGENTS.md](../AGENTS.md) and [../CONTEXT.md](../CONTEXT.md).
 
@@ -6,9 +6,9 @@ Status log, newest entry last. Structure and routing live in [../AGENTS.md](../A
 Client-side PDF tool web app (mypdf.my equivalent), deployable to any free static host, for personal + friends use.
 
 ## Key paths
-- Project: `D:\GitHub\PiPDF`
-- Repo: https://github.com/Z3PHYRZZ/PiPDF
-- Design doc: `docs/specs/2026-12-09-pipdf-design.md`
+- Project: `D:\GitHub\DoPDF`
+- Repo: https://github.com/Z3PHYRZZ/DoPDF
+- Design doc: `docs/specs/2026-12-09-dopdf-design.md`
 - Phased plan: `_archive/PLAN.md` (all phases shipped)
 - Invariants: `../_shared/invariants.md`
 
@@ -95,3 +95,10 @@ Deploy to Vercel, run real-file smoke test in browser, then Phase 2.
 - Browser smoke on real Python-generated report.docx / deck.pptx / book.xlsx: 3 files → 8-page combined PDF in ~1s; ZIP mode yields report.pdf/deck.pdf/book.pdf; single file → report.pdf. mupdf page render checked.
 - Spec: `docs/specs/2026-12-26-office-to-pdf.md`; plan: `docs/plans/2026-12-26-office-to-pdf.md`.
 - Limits: standard PDF fonts only (non-Latin → ?), no Office layout engine (columns/text boxes/headers/footers/charts/SmartArt simplified), XLSX uses cached formula values.
+
+## 2026-12-26 — Rename to DoPDF; qpdf browser fix
+- Renamed the project to DoPDF across branding, titles, aria labels, package/lockfile, docs, spec filename (`docs/specs/2026-12-09-dopdf-design.md`), localStorage theme key (`dopdf-theme`), docx numbering/preview identifiers, PPTX layout name, and qpdf temp paths. Logo mark is the D glyph, wordmark is Do + PDF.
+- Fixed browser Protect/Unlock/Repair (`createModule is not defined`): `src/lib/qpdf.ts` imports `@jspawn/qpdf-wasm/qpdf.js` directly instead of the `qpdf.mjs` global-exports shim.
+- Fixed AES-256 encrypt flags for bundled qpdf 11.0.0: `--annotate=n` / `--form=n` (previously `=disabled`, masked by the loader failure).
+- `src/lib/qpdf.real.test.ts` now exercises public `encryptPdf` / `decryptPdf` / `repairPdfWithQpdf` through real WASM (loader options injected because Vitest's environment tries fetch for `?url` assets).
+- Verified: `npm run typecheck`, `npm test` (27 files / 311 tests), `npm run build`, `python -I _tools/links.py .` (0 broken), all 39 tool routes in browser, and browser Protect/Unlock/Repair flows.

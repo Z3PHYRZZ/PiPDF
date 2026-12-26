@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/* Custom icon set for PiPDF tools: 39 distinct 24x24 stroke marks, one per
+/* Custom icon set for DoPDF tools: 39 distinct 24x24 stroke marks, one per
    tool, each drawn from the tool's actual action. Replaces the single-library
    Lucide look (antislop R-04). stroke=1.6, round caps, currentColor. */
 export type ToolIconName = keyof typeof PATHS

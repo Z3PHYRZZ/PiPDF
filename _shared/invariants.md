@@ -1,4 +1,4 @@
-# PiPDF invariants — do not regress
+# DoPDF invariants — do not regress
 
 Hard-won facts from building the 39 tools. Every one was a real bug or a deliberate design decision. If your change touches one of these areas, re-read the section and keep the behaviour. Source of truth: this file; historical detail in `docs/plans/` and git log.
 
@@ -35,6 +35,7 @@ Group pdf.js runs into lines by baseline (`|b.y - y| <= size * 0.5`), insert a s
 
 ## Shared system guardrails
 
+- **qpdf in the browser imports `@jspawn/qpdf-wasm/qpdf.js` directly, never `qpdf.mjs`.** The `.mjs` shim relies on `globalThis.exports` being populated by the UMD build; Vite/Rollup wraps `qpdf.js` as CJS (`module.exports = Module`), so `exports.Module` stays undefined and the browser branch calls an undeclared `createModule`. The bundled qpdf 11.0.0 encrypt flags are also `--annotate=n` / `--form=n` (not `=disabled`).
 - **Encrypted PDFs fail early with a route to Unlock.** Shared loaders (`loadPdfLib`, `loadPdfJs`, worker `loadSourcePdf`, sanitize) must not use `ignoreEncryption: true` — owner-password-only files throw pdf-lib's cryptic `PDFDict` error on copy/save. `describeError` (`src/lib/errors.ts`) maps raw engine strings for every tool via `useToolRun`.
 - **Dropzone validates by magic bytes**, not just `accept` (`src/lib/validation.ts`): wrong/renamed/empty files are rejected by name, valid batch siblings pass. Guardrails: 250 MB/file, 500 MB/batch, 5000 pages — fail early with a sentence rather than dying mid-conversion.
 - **ZIPs never auto-download.** `zipEntries` returns a Blob (deduped, sanitized, STORE); the result card downloads once. `zipAndDownload` is a deprecated alias that no longer downloads.

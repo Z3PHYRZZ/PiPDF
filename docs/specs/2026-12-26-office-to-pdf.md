@@ -10,7 +10,7 @@ A new Convert tool converts Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pp
 - **One combined PDF**: all files in drop order, merged into a single PDF.
 - **Separate PDFs (ZIP)**: one PDF per source file, packed into a ZIP.
 
-No upload, no backend — same privacy contract as every other PiPDF tool.
+No upload, no backend — same privacy contract as every other DoPDF tool.
 
 ## Why now
 
